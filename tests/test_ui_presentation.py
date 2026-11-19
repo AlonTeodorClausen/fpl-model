@@ -131,9 +131,9 @@ def test_decision_card_shows_actual_comparison_and_escapes_player_names():
                     horizon_gain=5.67, bank_after=12, hits=0)
     html = decision_card_html(decision, event=8,
                               names=lambda ids: {7: '<Bruno>', 8: 'Saka'}[ids[0]])
-    assert 'GW8' in html and '+2.34' in html and '+5.67' in html
-    assert '&lt;Bruno&gt;' in html and '<Bruno>' not in html
-    assert '£1.2m' in html and '0 pointfradrag' in html
+    assert 'GW8' in html and '+2,3 point' in html and '+5,7 point' in html
+    assert 'Sælg &lt;Bruno&gt;, køb Saka' in html and '<Bruno>' not in html
+    assert '£1,2m' in html and 'Pointfradrag' not in html
 
 
 def test_saved_decision_is_visibly_marked_when_current_inputs_differ():
@@ -164,8 +164,8 @@ def test_decision_card_attributes_chip_gain_to_chip_not_a_transfer():
                     horizon_gain=14.86, bank_after=0, hits=0)
     html = decision_card_html(decision, event=7, names=lambda _: '', chip='Triple Captain')
     assert 'Behold truppen · Triple Captain' in html
-    assert '+8.74 point' in html
-    assert '+8.74 xP' not in html
+    assert '+8,7 point' in html
+    assert 'xP' not in html
 
 
 def test_readiness_reasons_are_explained_without_internal_codes():
@@ -190,9 +190,9 @@ def test_decision_overview_shows_same_plan_alternatives_and_week_points():
                dict(event=9, mean=54.2, gain=1.25)])
     assert 'ANDRE VALG' in html and '&lt;Én transfer&gt;' in html
     assert '<Én transfer>' not in html
-    assert 'GW8' in html and '56.8 point' in html
-    assert 'GW9' in html and '54.2 point' in html
-    assert '0.4' in html and '1.25' in html
+    assert 'GW8' in html and '56,8 point' in html
+    assert 'GW9' in html and '54,2 point' in html
+    assert '+0,4 over horisonten' in html and '+1,2 mod behold' in html
 
 
 def test_next_step_card_distinguishes_missing_team_from_missing_finances():
@@ -231,3 +231,21 @@ def test_next_step_card_marks_incomplete_data_as_provisional():
                                     readiness_status='limited')
     assert 'foreløbig' in provisional.lower()
     assert 'Klar til forslag' not in provisional
+
+
+def test_decision_card_puts_chance_range_and_checks_before_details():
+    from fpl_model.ui.presentation import decision_card_html
+
+    decision = dict(count=1, out=[391], **{'in': [4]}, next_gw_gain=1.2, horizon_gain=1.2,
+                    bank_after=4, hits=0, free_transfers_left=0, p_beat=.56,
+                    gain_p10=-5.0, gain_p90=7.0)
+    html = decision_card_html(decision, event=11, names=lambda ids: {391: 'Gvardiol', 4: 'Gabriel'}[ids[0]],
+                              estimated_sale_ids=[391, 4])
+    assert 'Sælg Gvardiol, køb Gabriel' in html
+    assert '56 %' in html and '−5 til +7' in html
+    assert 'Bank bagefter · 0 gratis tilbage' in html and '£0,4m' in html
+    assert 'Hele horisonten' not in html
+    assert 'salgsprisen på Gvardiol' in html and 'simulationsstøj' in html
+    stale = decision_card_html(decision, event=11, names=lambda ids: 'X', stale=True,
+                               estimated_sale_ids=[391])
+    assert 'Før du handler' not in stale

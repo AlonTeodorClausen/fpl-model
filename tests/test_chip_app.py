@@ -54,7 +54,7 @@ def test_recommended_plan_is_initially_displayed_and_report_labels_are_clear(mon
     app=AppTest.from_file(str(ROOT/'app.py')).run(timeout=30)
     next(w for w in app.selectbox if w.label=='Chip · GW5').set_value('triple_captain').run()
     next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run(timeout=60)
-    r=app.session_state['transfer_result'];selected=next(w for w in app.selectbox if w.label=='Strategi – se ugeplan').value
+    r=app.session_state['transfer_result'];selected=next(w for w in app.selectbox if w.label=='Vis strategi').value
     assert r['packages'][selected]['plan_id']==r['recommendation']['plan_id']
     assert not any('bench_contribution_kind' in d.value.columns for d in app.dataframe)
 

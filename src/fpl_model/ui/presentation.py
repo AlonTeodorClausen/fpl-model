@@ -212,31 +212,81 @@ def team_html(players, *, lineup=None, view='Liste', clickable=False):
     raise ValueError('Ukendt holdvisning')
 
 
-def decision_card_html(decision, *, event, names, stale=False, chip=None, data_attention=False):
-    """A concise entry point derived only from an existing comparison report."""
+def da(value, places=1, *, sign=False):
+    """Danish number format: decimal comma, real minus sign."""
+    text = f'{value:+.{places}f}' if sign else f'{value:.{places}f}'
+    return text.replace('-', '−').replace('.', ',')
+
+
+def decision_card_html(decision, *, event, names, stale=False, chip=None, data_attention=False,
+                       estimated_sale_ids=()):
+    """The week's decision first; every number comes from an existing comparison report."""
+    out_ids, in_ids = decision['out'], decision['in']
+    if decision['count'] == 1:
+        heading = f'Sælg {_text(names(out_ids))}, køb {_text(names(in_ids))}'
+    elif decision['count']:
+        heading = f'{decision["count"]} transfers nu'
+    else:
+        heading = f'Behold truppen · {_text(chip)}' if chip else 'Behold holdet denne uge'
     if decision['count']:
-        heading = f'{decision["count"]} transfer' + ('s' if decision['count'] != 1 else '') + ' nu'
-        action = (f'{_text(names(decision["out"]))}<span class="lab-decision-arrow">→</span>'
-                  f'{_text(names(decision["in"]))}')
+        action = (f'{_text(names(out_ids))}<span class="lab-decision-arrow">→</span>'
+                  f'{_text(names(in_ids))}')
         if chip:
             action += f' · {_text(chip)}'
     else:
-        heading = f'Behold truppen · {_text(chip)}' if chip else 'Behold holdet denne uge'
         action = 'Ingen transfers før den næste deadline.'
-    kicker = 'GEMT FORSLAG' if stale else 'DATA SKAL KONTROLLERES' if data_attention else 'NÆSTE TRÆK'
+    kicker = 'GEMT FORSLAG' if stale else 'DATA SKAL KONTROLLERES' if data_attention else 'UGENS FORSLAG'
+    stats = [('Gevinst næste GW', f'{da(decision["next_gw_gain"], 1, sign=True)} point')]
+    if abs(decision['horizon_gain'] - decision['next_gw_gain']) > 1e-9:
+        stats.append(('Hele horisonten', f'{da(decision["horizon_gain"], 1, sign=True)} point'))
+    if decision.get('p_beat') is not None and decision['count']:
+        stats.append(('Bedre end at beholde', f'{decision["p_beat"]:.0%}'.replace('%', ' %')))
+    if decision.get('gain_p10') is not None and decision['count']:
+        stats.append(('Typisk udfald', f'{da(decision["gain_p10"], 0, sign=True)} til {da(decision["gain_p90"], 0, sign=True)}'))
+    bank_label = 'Bank bagefter'
+    if decision.get('free_transfers_left') is not None:
+        bank_label += f' · {decision["free_transfers_left"]} gratis tilbage'
+    stats.append((bank_label, f'£{da(decision["bank_after"] / 10)}m'))
+    if decision['hits']:
+        stats.append(('Pointfradrag', f'{decision["hits"]}'))
+    stat_html = ''.join(f'<div><small>{label}</small><strong>{value}</strong></div>' for label, value in stats)
+    checks = []
+    estimated_out = [i for i in out_ids if i in set(estimated_sale_ids)]
+    if estimated_out:
+        checks.append(f'tjek salgsprisen på {_text(names(estimated_out))} i FPL, for appen bruger listeprisen')
+    small = decision['count'] and (decision['next_gw_gain'] < 2 or (decision.get('p_beat') or 1) < .65)
+    if small:
+        checks.append('gevinsten er lille, så den kan være simulationsstøj; kør igen tæt på deadline')
+    check_html = (f'<p class="lab-decision-check"><strong>Før du handler:</strong> {"; ".join(checks)}.</p>'
+                  if checks and not stale and not data_attention else '')
     stale_note = (' Indstillinger eller hold er ændret. Genberegn før du handler.' if stale else '')
     data_note = (' Opdatér data og genberegn, før du følger forslaget.' if data_attention else '')
     css = 'lab-decision lab-decision-stale' if stale or data_attention else 'lab-decision'
     return (f'<section class="{css}" aria-label="Anbefaling for GW{int(event)}">'
             f'<div class="lab-decision-kicker">{kicker} · GW{int(event)}</div>'
             f'<h2>{heading}</h2><p class="lab-decision-action">{action}</p>'
-            f'<div class="lab-decision-stats">'
-            f'<div><small>Næste GW</small><strong>{decision["next_gw_gain"]:+.2f} point</strong></div>'
-            f'<div><small>Hele horisonten</small><strong>{decision["horizon_gain"]:+.2f} point</strong></div>'
-            f'<div><small>Bank efter</small><strong>£{decision["bank_after"]/10:.1f}m</strong></div>'
-            f'<div><small>Fradrag</small><strong>{decision["hits"]} pointfradrag</strong></div>'
-            f'</div><p class="lab-decision-foot">Simulerede holdpoint sammenlignet med dit uændrede hold under de samme prognoser. '
-            f'Små forskelle kan være simulationsstøj.{stale_note}{data_note}</p></section>')
+            f'<div class="lab-decision-stats">{stat_html}</div>{check_html}'
+            f'<p class="lab-decision-foot">Simulerede holdpoint sammenlignet med dit uændrede hold under de samme prognoser.'
+            f'{stale_note}{data_note}</p></section>')
+
+
+def week_checklist_html(steps, *, deadline_text=None):
+    """The weekly routine; steps come from saved_reports.week_checklist."""
+    icons = {'done': '<span class="lab-check-dot lab-check-done" aria-hidden="true">✓</span>',
+             'todo': '<span class="lab-check-dot lab-check-todo" aria-hidden="true"></span>',
+             'skip': '<span class="lab-check-dot lab-check-skip" aria-hidden="true">–</span>'}
+    status = {'done': 'klar', 'todo': 'mangler', 'skip': 'ikke nødvendig'}
+    open_count = sum(step['state'] == 'todo' for step in steps)
+    counted = [step for step in steps if step['state'] != 'skip']
+    summary = (f'{len(counted) - open_count} af {len(counted)} klar')
+    rows = ''.join(
+        f'<li class="lab-check-{step["state"]}">{icons[step["state"]]}'
+        f'<div><strong>{_text(step["title"])}</strong><span class="lab-visually-hidden"> · {status[step["state"]]}</span>'
+        f'<small>{_text(step["detail"])}</small></div></li>' for step in steps)
+    deadline = f'<p class="lab-check-deadline">{_text(deadline_text)}</p>' if deadline_text else ''
+    return (f'<aside class="lab-checklist" aria-label="Ugens tjekliste">'
+            f'<div class="lab-panel-kicker">UGENS TJEKLISTE · {summary}</div>{deadline}'
+            f'<ul>{rows}</ul></aside>')
 
 
 def next_step_card_html(*, player_count, profile_error, readiness_status='ready',
@@ -276,13 +326,14 @@ def next_step_card_html(*, player_count, profile_error, readiness_status='ready'
 
 
 def decision_overview_html(decision, *, event, names, alternatives, weeks,
-                           stale=False, chip=None, data_attention=False):
+                           stale=False, chip=None, data_attention=False, estimated_sale_ids=(),
+                           show_alternatives=True):
     """A report-backed summary; every number comes from the selected plan."""
     card = decision_card_html(decision, event=event, names=names, stale=stale, chip=chip,
-                              data_attention=data_attention)
+                              data_attention=data_attention, estimated_sale_ids=estimated_sale_ids)
     other_rows = ''.join(
         f'<div class="lab-alternative"><strong>{_text(p["label"])}</strong>'
-        f'<span>{p["next_gw_gain"]:+.2f} nu · {p["total_gain"]:+.2f} over horisonten'
+        f'<span>{da(p["next_gw_gain"], 1, sign=True)} nu · {da(p["total_gain"], 1, sign=True)} over horisonten'
         f'{" · " + str(p["hits"]) + " pointfradrag" if p.get("hits") else ""}</span></div>'
         for p in alternatives[:3])
     if not other_rows:
@@ -291,10 +342,13 @@ def decision_overview_html(decision, *, event, names, alternatives, weeks,
                          '<p>Samme prognoser og begrænsninger</p>' + other_rows + '</aside>')
     week_cards = ''.join(
         f'<div class="lab-outlook-week"><span>GW{int(w["event"])}</span>'
-        f'<strong>{w["mean"]:.1f} point</strong>'
-        f'<small>{w["gain"]:+.2f} mod behold</small></div>' for w in weeks)
+        f'<strong>{da(w["mean"])} point</strong>'
+        f'<small>{da(w["gain"], 1, sign=True)} mod behold</small></div>' for w in weeks)
     outlook = ('<section class="lab-outlook"><div class="lab-panel-kicker">PLANEN UGE FOR UGE</div>'
                '<div class="lab-outlook-weeks">' + week_cards + '</div></section>')
+    if not show_alternatives:
+        # Mit hold shows the weekly checklist beside the card; alternatives live under "Andre strategier".
+        return '<div class="lab-overview">' + card + outlook + '</div>'
     return '<div class="lab-overview"><div class="lab-overview-top">' + card + alternative_panel + '</div>' + outlook + '</div>'
 
 

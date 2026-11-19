@@ -76,7 +76,7 @@ def test_main_page_shows_one_recommendation_but_keeps_strategy_details(monkeypat
     next(b for b in app.button if b.label == 'Sammenlign transferforslag').click().run(timeout=60)
     assert not app.exception
     assert not any('Strategi uge for uge' in s.value for s in app.subheader)
-    assert any(w.label == 'Strategi – se ugeplan' for w in app.selectbox)
+    assert any(w.label == 'Vis strategi' for w in app.selectbox)
     assert any(r.label == 'Opstillingsvisning' for r in app.radio)
     assert any('Hvorfor dette forslag?' in h.value for h in app.subheader)
     assert any('Samme evalueringsscenarier' in c.value for c in app.caption)

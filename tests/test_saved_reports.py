@@ -1,0 +1,69 @@
+"""Mit hold lists only standard-model runs; the lab sees every model."""
+import json
+
+from fpl_model.saved_reports import model_label, report_summary, saved_reports
+
+
+def write(root, name, model, created):
+    path = root/'artifacts/transfers'/name/'report.json'
+    path.parent.mkdir(parents=True)
+    forecast = dict(deadlines={'11': '2026-11-21T11:00:00Z'})
+    if model:
+        forecast['model_version'] = model
+    path.write_text(json.dumps(dict(created_at=created, forecast=forecast,
+                                    players_by_event={'11': []})))
+    return path
+
+
+def test_standard_only_hides_experiments_and_keeps_unnamed_reports(tmp_path):
+    write(tmp_path, '20261115T172725Z_a', 'component_baseline_v1__short_doubt_scenario_v1', '2026-11-15T17:27:25Z')
+    write(tmp_path, '20261115T180833Z_b', 'component_minutes_v2', '2026-11-15T18:08:33Z')
+    write(tmp_path, '20261023T133449Z_c', None, '2026-10-23T13:34:49Z')
+    every = saved_reports(tmp_path)
+    assert [r['model'] for r in every] == ['component_minutes_v2', 'component_baseline_v1', 'component_baseline_v1']
+    standard = saved_reports(tmp_path, standard_only=True)
+    assert [r['path'].parent.name for r in standard] == ['20261115T172725Z_a', '20261023T133449Z_c']
+    assert standard[0]['event'] == 11 and standard[0]['deadline_at'] == '2026-11-21T11:00:00Z'
+    assert model_label('component_minutes_v2') == 'Minutmodel v2'
+
+
+def test_unreadable_report_is_skipped(tmp_path):
+    path = tmp_path/'artifacts/transfers/x/report.json'
+    path.parent.mkdir(parents=True)
+    path.write_text('{not json')
+    assert report_summary(path) is None
+    assert saved_reports(tmp_path) == []
+
+
+def test_week_checklist_counts_last_run_before_deadline_per_model():
+    from pathlib import Path
+    from fpl_model.saved_reports import week_checklist
+    row = lambda model, event, created: dict(path=Path('x'), model=model, event=event,
+                                             deadline_at=None, created_at=created)
+    deadline = '2026-11-27T18:30:00Z'
+    reports = [row('component_baseline_v1', 12, '2026-11-26T10:00:00Z'),
+               row('component_minutes_v2', 12, '2026-11-28T10:00:00Z'),  # after deadline: does not count
+               row('component_baseline_v1', 11, '2026-11-20T10:00:00Z')]
+    steps = week_checklist(event=12, deadline_at=deadline, last_finished_event=11, data_ready=True,
+                           data_at='i dag', team_ready=True, team_detail='Bank £2,9m',
+                           reports=reports, reviewed={10})
+    states = {s['title']: s['state'] for s in steps}
+    assert states == {'Hent nye data': 'done', 'Opdatér dit hold': 'done',
+                      'Gem forslag med standardmodellen': 'done',
+                      'Gem forsøg med minutmodel v2': 'todo', 'Efterkontrol af GW11': 'todo'}
+    gw11 = week_checklist(event=11, deadline_at='2026-11-21T11:00:00Z', last_finished_event=10,
+                          data_ready=False, data_at='', team_ready=False, team_detail='',
+                          reports=reports, reviewed={10})
+    states = {s['title']: s['state'] for s in gw11}
+    assert states['Gem forsøg med minutmodel v2'] == 'skip'
+    assert states['Efterkontrol af GW10'] == 'done' and states['Hent nye data'] == 'todo'
+
+
+def test_checklist_html_marks_states_for_screen_readers():
+    from fpl_model.ui.presentation import week_checklist_html
+    html = week_checklist_html([dict(title='<Hent>', state='done', detail='i dag'),
+                                dict(title='Gem', state='todo', detail='mangler'),
+                                dict(title='v2', state='skip', detail='ikke nu')],
+                               deadline_text='GW12 · deadline')
+    assert '1 af 2 klar' in html and '&lt;Hent&gt;' in html
+    assert ' · klar' in html and ' · mangler' in html and ' · ikke nødvendig' in html
