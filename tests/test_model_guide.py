@@ -1,4 +1,5 @@
 """The model explanation is a read-only, understandable app destination."""
+from app_pages import planner_app
 from pathlib import Path
 
 import pytest
@@ -22,7 +23,7 @@ def test_model_tab_explains_the_actual_standard_without_refetching(monkeypatch, 
         return original(path, **kwargs)
 
     monkeypatch.setattr(source, 'load_data', tracked)
-    app = AppTest.from_file(APP).run(timeout=30)
+    app = planner_app(APP).run(timeout=30)
     assert not app.exception
     before = len(loaded)
     next(w for w in app.radio if w.label == 'Side').set_value('Model').run(timeout=30)
@@ -47,7 +48,7 @@ def test_model_tab_explains_the_actual_standard_without_refetching(monkeypatch, 
 
 def test_model_tab_identifies_the_version_of_an_open_report(monkeypatch, tmp_path):
     setup(monkeypatch, tmp_path)
-    app = AppTest.from_file(APP).run(timeout=30)
+    app = planner_app(APP).run(timeout=30)
     app.session_state['transfer_result'] = {
         'forecast': {'model_version': 'component_attacking_odds_v1',
                      'odds_scope': 'attack_and_defence'},
@@ -64,7 +65,7 @@ def test_model_tab_identifies_the_version_of_an_open_report(monkeypatch, tmp_pat
 def test_guest_can_read_model_explanation_without_shared_data(monkeypatch, tmp_path):
     setup(monkeypatch, tmp_path)
     monkeypatch.setenv('FPL_PUBLIC_GUEST_MODE', '1')
-    app = AppTest.from_file(APP).run(timeout=30)
+    app = planner_app(APP).run(timeout=30)
     navigation = next(w for w in app.radio if w.label == 'Side')
     assert navigation.options == ['Mit hold', 'Model']
     navigation.set_value('Model').run(timeout=30)

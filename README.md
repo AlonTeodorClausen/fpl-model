@@ -18,17 +18,19 @@ make app
 
 ## Autopilot
 
-`make autopilot` klarer rutinen herunder: henter data, beregner bank, gratis transfers, salgspriser og chips fra din offentlige FPL-historik, efterkontrollerer færdige runder, gemmer en kørsel med hver model og skriver en kort anbefaling i `artifacts/autopilot/briefing.md`. Den gør kun noget, når det er nødvendigt, og logger aldrig ind på FPL. Transfers, du har lavet efter seneste deadline, kan den ikke se: ret i så fald holdet i appen og tryk **Gem hold**, så bruges det.
+`make autopilot` klarer rutinen herunder: henter data, beregner bank, gratis transfers, salgspriser og chips fra din offentlige FPL-historik, efterkontrollerer færdige runder, gemmer en kørsel med hver model og skriver en kort anbefaling i `artifacts/autopilot/briefing.md`. Den gør kun noget, når det er nødvendigt, og logger aldrig ind på FPL. Transfers, du har lavet efter seneste deadline, kan den ikke se: ret i så fald holdet på siden **Justér** og tryk **Gem hold**, så bruges det.
+
+**Mit hold** viser resultatet: forslaget, holdet på en bane og hvorfor. Siden henter og beregner intet selv. Alt, man kan ændre, ligger på **Justér**.
 
 ## Arbejdsgang hver runde
 
-1. **Hent data.** Når forrige runde er færdigspillet og FPL har bekræftet resultaterne, hent frisk data med knappen **Hent seneste data** på **Mit hold**, eller fra terminalen:
+1. **Hent data.** Når forrige runde er færdigspillet og FPL har bekræftet resultaterne, hent frisk data med knappen **Hent seneste data** på **Justér**, eller fra terminalen:
 
    ```bash
    .venv/bin/python scripts/capture_all_players.py --season 2026-2027 --request-interval 0.5
    ```
 
-2. **Opdatér dit hold.** På **Mit hold**: hent holdet med dit hold-ID, kontrollér de beregnede tal, ret transfers, du har lavet siden sidste deadline, og tryk **Gem hold**.
+2. **Opdatér dit hold.** På **Justér**: hent holdet med dit hold-ID, kontrollér de beregnede tal, ret transfers, du har lavet siden sidste deadline, og tryk **Gem hold**.
 3. **Planlæg og sammenlign.** Vælg horisont og tryk **Sammenlign transferforslag**. Resultatet viser den anbefalede handling, den forventede gevinst mod at beholde holdet og opstillingen.
 4. **Gem før deadline.** Den sidste gemte kørsel før deadline er den, der tæller i evalueringen. Autopiloten gemmer også en kørsel med den tidligere model, så de to kan sammenlignes.
 5. **Efterkontrollér.** Når runden er færdig og nye data er hentet: **Analyse og eksperimenter → Efter runden** sammenligner den gemte prognose med de faktiske udfald.

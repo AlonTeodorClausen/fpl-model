@@ -1,0 +1,131 @@
+"""Mit hold shows the saved answer, the pitch and why, and never calculates."""
+import json
+from pathlib import Path
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from app_pages import planner_app
+from fpl_model.my_team import load_profile, save_profile
+from fpl_model.ui import home
+from test_my_team import profile
+from test_my_team_app import setup
+
+APP = str(Path(__file__).resolve().parents[1]/'app.py')
+
+
+def markup(app):
+    return ' '.join(h.proto.body for h in app.get('html'))
+
+
+@pytest.fixture
+def saved(monkeypatch, tmp_path):
+    """A team and one suggestion calculated on Justér, as the autopilot leaves them."""
+    setup(monkeypatch, tmp_path)
+    save_profile(profile(), tmp_path/'data/processed/my_team.json')
+    app = planner_app(APP).run(timeout=30)
+    next(b for b in app.button if b.label == 'Sammenlign transferforslag').click().run(timeout=60)
+    path = next((tmp_path/'artifacts/transfers').glob('*/report.json'))
+    return tmp_path, path
+
+
+def test_front_page_shows_answer_pitch_and_why_without_controls(saved, monkeypatch):
+    import fpl_model.ui.my_team as planner
+    monkeypatch.setattr(planner, 'forecast_bundle', lambda *a, **k: pytest.fail('calculated'))
+    app = AppTest.from_file(APP).run(timeout=30)
+    assert not app.exception
+    html = markup(app)
+    assert 'home-card' in html and 'Startopstilling' in html and 'Bænk i rækkefølge' in html
+    assert html.count('class="home-player') == 15
+    assert [h.value for h in app.subheader] == ['Hvorfor?']
+    assert not app.button and not app.number_input and not app.selectbox and not app.dataframe
+
+
+def test_missing_team_or_suggestion_leads_to_juster(monkeypatch, tmp_path):
+    setup(monkeypatch, tmp_path)
+    app = AppTest.from_file(APP).run(timeout=30)
+    assert 'Hent dit hold først' in markup(app)
+    save_profile(profile(), tmp_path/'data/processed/my_team.json')
+    app = AppTest.from_file(APP).run(timeout=30)
+    assert 'Intet forslag til GW5 endnu' in markup(app)
+    next(b for b in app.button if b.label == 'Gå til Justér').click().run(timeout=30)
+    assert not app.exception
+    assert [t.value for t in app.title] == ['Justér']
+
+
+def test_changed_team_is_flagged(saved):
+    root, _ = saved
+    path = root/'data/processed/my_team.json'
+    save_profile(dict(load_profile(path), bank=99), path)
+    app = AppTest.from_file(APP).run(timeout=30)
+    assert any('Dit hold er ændret' in w.value for w in app.warning)
+
+
+def test_player_link_opens_the_saved_forecast_and_leads_back(saved, monkeypatch):
+    import fpl_model.ui.my_team as planner
+    monkeypatch.setattr(planner, 'forecast_bundle', lambda *a, **k: pytest.fail('calculated'))
+    app = AppTest.from_file(APP)
+    app.query_params['player_id'] = str(profile()['players'][0]['player_id'])
+    app.query_params['gw'] = '6'
+    app.run(timeout=60)
+    assert not app.exception
+    assert [t.value for t in app.title] == ['Justér']
+    assert any('Spillerprognose' in h.value for h in app.subheader)
+    assert any(c.value.startswith('GW6 · ') for c in app.caption)
+    app.sidebar.radio[0].set_value('Mit hold').run(timeout=30)
+    assert not app.exception and 'home-card' in markup(app)
+    assert 'player_id' not in app.query_params
+
+
+def test_planner_looks_as_far_ahead_as_the_autopilot(saved):
+    app = planner_app(APP).run(timeout=30)
+    horizon = next(s for s in app.selectbox if s.label == 'Horisont (GWs)')
+    assert horizon.value == int(horizon.options[-1])
+
+
+def report():
+    rows = [dict(player_id=1, name='Gammel', xp=1.1, expected_minutes=17.), dict(player_id=2, name='Ny', xp=4.3, expected_minutes=80.),
+            dict(player_id=3, name='<b>', xp=5., expected_minutes=85.)]
+    plan = dict(steps=[{'event': 17, 'in': [2], 'out': [1]}, {'event': 18, 'in': [3], 'out': [2]}],
+                paired_horizon=dict(p_beat_hold=.67, gain_p10=-11., gain_p90=23.))
+    return dict(players_by_event={'17': rows, '18': rows}, forecast=dict(model_version='component_v3__x')), plan
+
+
+def test_why_is_short_and_uses_saved_numbers():
+    data, plan = report()
+    decision = dict(event=17, count=1, out=[1], **{'in': [2]}, plan_id='first_1')
+    lines = home.why(data, plan, decision, chips='Chips')
+    assert len(lines) == 3
+    assert '4,3 point på 80 minutter' in lines[0] and '1,1 point på 17 minutter' in lines[0]
+    assert '67 %' in lines[1] and '−11 og +23' in lines[1] and '55 %' in lines[1]
+    waiting = home.why(data, plan, dict(decision, count=0, out=[], **{'in': []}))
+    assert 'bedre end at gemme den' in waiting[0] and 'i GW18' in waiting[0]
+
+
+def test_chip_line_only_when_a_chip_is_about_to_expire():
+    chip = lambda status: dict(status=status)
+    team = dict(chip_inventory=dict(halves=dict(first=dict(bench_boost=chip('available'), free_hit=chip('available'), wildcard=chip('used')), second={})))
+    assert home.chip_line(team, 17) == '**Bench Boost og Free Hit** skal bruges senest i GW19, altså inden for 3 runder.'
+    assert '1 runde.' in home.chip_line(team, 19)
+    assert home.chip_line(team, 10) is None and home.chip_line(team, 20) is None and home.chip_line(None, 17) is None
+
+
+def test_card_and_pitch_escape_names_and_mark_new_and_captain():
+    decision = dict(event=17, count=1, out=[1], **{'in': [3]}, next_gw_gain=.46, horizon_gain=6.1, bank_after=2)
+    card = home.card_html(decision, names=lambda ids: ['<b>'], captain='C', last_event=20, days_left='om 2 dage', deadline='lørdag')
+    assert 'køb &lt;b&gt;' in card and '<b>' not in card
+    assert '+0,5 point' in card and 'GW17–20' in card and 'tæt på lige' in card
+    keep = home.card_html(dict(decision, count=0), names=list, captain='C', last_event=17, days_left='', deadline='')
+    assert 'Behold holdet' in keep and 'Gevinst' not in keep
+    rows = [dict(player_id=i, name=f'P{i}', position=p, xp=2.) for i, p in enumerate((1, 2, 3, 4, 1), 1)]
+    html = home.pitch_html(rows, dict(starters=[1, 2, 3, 4], bench=[5], captain=4, vice_captain=3), new=[2], media={},
+                           games=lambda pid: ['LIV (H)'] if pid != 3 else [], flags={1: '75 %'}, event=17)
+    assert html.count('home-new') == 1 and html.count('title="Anfører"') == 1
+    assert 'ingen kamp' in html and 'LIV (H)' in html and '75 %' in html and 'Målmand' in html
+
+
+def test_opponents_cover_double_and_blank_rounds():
+    games = [dict(event=17, team_h=1, team_a=2, kickoff_time='b'), dict(event=17, team_h=3, team_a=1, kickoff_time='a')]
+    clubs = {1: 'AAA', 2: 'BBB', 3: 'CCC'}
+    assert home.opponents(games, clubs, 1, 17) == ['CCC (U)', 'BBB (H)']
+    assert home.opponents(games, clubs, 4, 17) == []

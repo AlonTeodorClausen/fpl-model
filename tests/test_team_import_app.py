@@ -1,3 +1,4 @@
+from app_pages import planner_app
 from copy import deepcopy
 from pathlib import Path
 from streamlit.testing.v1 import AppTest
@@ -34,7 +35,7 @@ def number(app,label):return next(w for w in app.number_input if w.label==label)
 def test_import_preview_prefills_estimated_sales_but_requires_current_bank_and_transfers(monkeypatch,tmp_path):
     result,calls,path,_=prepare(monkeypatch,tmp_path);before=path.read_bytes()
     path.unlink()
-    app=AppTest.from_file(APP).run()
+    app=planner_app(APP).run()
     assert calls==[]
     app.text_input(key='team_import_id').set_value('3533723')
     button(app,'Hent hold fra FPL').click().run()
@@ -67,7 +68,7 @@ def test_import_preview_prefills_estimated_sales_but_requires_current_bank_and_t
 
 def test_explicit_reuse_save_and_reload_preserves_import_provenance(monkeypatch,tmp_path):
     _,calls,path,_=prepare(monkeypatch,tmp_path)
-    app=AppTest.from_file(APP).run()
+    app=planner_app(APP).run()
     app.text_input(key='team_import_id').set_value('3533723')
     button(app,'Hent hold fra FPL').click().run()
     next(w for w in app.checkbox if w.label.startswith('Bevar mine')).check().run()
@@ -79,7 +80,7 @@ def test_explicit_reuse_save_and_reload_preserves_import_provenance(monkeypatch,
     saved=load_profile(path)
     assert saved['players']==profile()['players']
     assert saved['import_provenance']['entry_id']==3533723
-    app=AppTest.from_file(APP).run()
+    app=planner_app(APP).run()
     assert app.text_input(key='team_import_id').value=='3533723'
     assert calls==['3533723']
 
@@ -88,7 +89,7 @@ def test_saved_stale_sale_is_repaired_only_in_editor_until_save(monkeypatch,tmp_
     _,_,path,_=prepare(monkeypatch,tmp_path)
     p=load_profile(path);p['players'][0]['selling_price']=46;save_profile(p,path)
     before=path.read_bytes()
-    app=AppTest.from_file(APP).run()
+    app=planner_app(APP).run()
     assert not app.exception
     assert number(app,'Salgsværdi målmand 1 (£m)').value==4.5
     assert path.read_bytes()==before
@@ -101,7 +102,7 @@ def test_saved_stale_sale_is_repaired_only_in_editor_until_save(monkeypatch,tmp_
 def test_manual_sale_correction_clears_only_that_estimate(monkeypatch,tmp_path):
     result,_,path,_=prepare(monkeypatch,tmp_path)
     path.unlink()
-    app=AppTest.from_file(APP).run()
+    app=planner_app(APP).run()
     app.text_input(key='team_import_id').set_value('3533723')
     button(app,'Hent hold fra FPL').click().run()
     button(app,'Brug dette hold').click().run()
@@ -118,7 +119,7 @@ def test_manual_sale_correction_clears_only_that_estimate(monkeypatch,tmp_path):
 
 def test_failed_fetch_clears_preview_but_not_local_team(monkeypatch,tmp_path):
     _,calls,path,importer=prepare(monkeypatch,tmp_path);before=path.read_bytes()
-    app=AppTest.from_file(APP).run()
+    app=planner_app(APP).run()
     app.text_input(key='team_import_id').set_value('3533723')
     button(app,'Hent hold fra FPL').click().run()
     def fail(*a,**k):raise ValueError('FPL svarede HTTP 503.')
@@ -132,7 +133,7 @@ def test_failed_fetch_clears_preview_but_not_local_team(monkeypatch,tmp_path):
 def test_mismatched_player_identity_prevents_applying_import(monkeypatch,tmp_path):
     result,_,path,_=prepare(monkeypatch,tmp_path);before=path.read_bytes()
     result['players'][0]['code']+=1
-    app=AppTest.from_file(APP).run()
+    app=planner_app(APP).run()
     app.text_input(key='team_import_id').set_value('3533723')
     button(app,'Hent hold fra FPL').click().run()
     assert not app.exception and any('identitet' in e.value for e in app.error)

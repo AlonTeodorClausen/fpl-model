@@ -95,7 +95,7 @@ def render():
                     'Hvis historikkens nævner er ufuldstændig, eller klubtilhørsforhold er uklart, '
                     'markeres fallback til sæsonaggregater eller positionspriorer. FPL Core og '
                     'football-data.org indgår ikke i standardprognosen. Hentetiderne for valgt '
-                    'datagrundlag vises under **Mit hold → Data og hentetider**.')
+                    'datagrundlag vises i boksen **Data og hentetider** ved dit hold.')
 
     with st.expander('2 · Spilletid: frekvens, betingede minutter og skader'):
         st.markdown('Tidligere brugbare spiller-kampe klassificeres som start ($S$), indhop '

@@ -1,4 +1,4 @@
-"""FPL Lab: personal team first, experiments on a secondary page."""
+"""FPL Lab: the answer first; the tools behind it on their own pages."""
 from pathlib import Path
 import runpy
 import sys
@@ -13,9 +13,16 @@ apply_theme()
 with st.sidebar:
     st.html('<div class="lab-brand">FPL<span> / </span>LAB</div>')
     st.caption('DIT HOLD. DIN NÆSTE BESLUTNING.')
-page = st.sidebar.radio('Side', ['Mit hold', 'Model'] if guest_mode() else
-                        ['Mit hold', 'Model', 'Analyse og eksperimenter'])
-if page == 'Mit hold':
+guest = guest_mode()
+# Guests have no saved advice, so their Mit hold is the full planner.
+pages = ['Mit hold', 'Model'] if guest else ['Mit hold', 'Justér', 'Model', 'Analyse og eksperimenter']
+if 'page' not in st.session_state and not guest and 'player_id' in st.query_params:
+    st.session_state['page'] = 'Justér'  # a player link reloads the app; the forecast is shown there
+page = st.sidebar.radio('Side', pages, key='page')
+if page == 'Mit hold' and not guest:
+    from fpl_model.ui.home import render
+    render()
+elif page in ('Mit hold', 'Justér'):
     from fpl_model.ui.my_team import render
     render()
 elif page == 'Model':

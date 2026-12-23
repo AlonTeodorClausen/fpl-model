@@ -1,0 +1,242 @@
+"""Mit hold: this round's answer, the team on a pitch and why. Nothing else.
+
+The page only reads what the autopilot (or the Justér page) has saved. It never
+fetches, calculates or changes anything, so opening it is always safe.
+"""
+from datetime import datetime, timedelta, timezone
+from html import escape
+import json
+
+import streamlit as st
+
+from fpl_model.chips import LABELS
+from fpl_model.forecast_review import model_family
+from fpl_model.label_contracts import utc
+from fpl_model.my_team import load_profile
+from fpl_model.saved_reports import (ADVICE_MODEL, GAIN_KEPT, latest_for_deadline, same_team,
+                                     week_checklist)
+from fpl_model.ui.decision_summary import sequence_decision
+from fpl_model.ui.presentation import (_image_url, da, friendly_time, official_media,
+                                       week_checklist_html)
+
+STALE_DATA = timedelta(hours=30)
+
+
+def _e(value):
+    return escape(str(value), quote=True)
+
+
+def _join(names):
+    names = list(names)
+    return names[0] if len(names) == 1 else ', '.join(names[:-1])+' og '+names[-1]
+
+
+def by_event(table, event):
+    return table.get(event, table.get(str(event)))
+
+
+def opponents(fixtures, clubs, team, event):
+    """'LIV (H)' for each match in the round; empty means a blank round."""
+    games = [f for f in fixtures if f.get('event') == event and team in (f['team_h'], f['team_a'])]
+    return [f"{clubs.get(f['team_a'] if f['team_h'] == team else f['team_h'], '?')} "
+            f"({'H' if f['team_h'] == team else 'U'})" for f in sorted(games, key=lambda f: f['kickoff_time'] or '')]
+
+
+def card_html(decision, *, names, captain, last_event, days_left, deadline):
+    """The decision and four numbers."""
+    event = decision['event']
+    if decision['count'] == 0:
+        heading = 'Behold holdet'
+    else:
+        heading = f"Sælg {_e(_join(names(decision['out'])))}, køb {_e(_join(names(decision['in'])))}"
+    stats = [(f'Gevinst i GW{event}', f"{da(decision['next_gw_gain'], 1, sign=True)} point")] if decision['count'] else []
+    if last_event > event:
+        stats.append((f'Hele planen, GW{event}–{last_event}', f"{da(decision['horizon_gain'], 1, sign=True)} point"))
+    stats += [('Anfører', _e(captain)), ('Bank bagefter', f"£{da(decision['bank_after']/10)}m")]
+    note = ''
+    if decision['count'] and decision['next_gw_gain'] < 1:
+        note = '<p class="home-note">Det er tæt på lige. Vent gerne med at handle til tættere på deadline.</p>'
+    return (f'<section class="home-card" aria-label="Forslag til GW{event}">'
+            f'<div class="home-when"><span>GW{event}</span><span>Deadline {_e(deadline)} · {_e(days_left)}</span></div>'
+            f'<h1>{heading}</h1><dl>'
+            + ''.join(f'<div><dt>{label}</dt><dd>{value}</dd></div>' for label, value in stats)
+            + f'</dl>{note}</section>')
+
+
+def pitch_html(rows, lineup, *, new=(), media, games, flags, event):
+    """Starting eleven and bench. Fits a phone without sideways scrolling."""
+    pool = {r['player_id']: r for r in rows}
+
+    def token(pid, label=''):
+        r, m = pool[pid], media.get(pid) or {}
+        photo = _image_url('player', m.get('photo_code'))
+        mark = ('<b class="home-c" title="Anfører">C</b>' if pid == lineup['captain'] else
+                '<b class="home-c home-v" title="Viceanfører">V</b>' if pid == lineup['vice_captain'] else '')
+        tag = '<i class="home-new">Ny</i>' if pid in new else ''
+        if pid in flags:
+            tag += f'<i class="home-flag">{_e(flags[pid])}</i>'
+        style = f' style="background-image:url(\'{photo}\')"' if photo else ''
+        match = ' + '.join(games(pid)) or 'ingen kamp'
+        body = (f'<span class="home-face"{style}><span aria-hidden="true">{_e(r["name"][:1])}</span>{mark}</span>'
+                f'<strong>{_e(r["name"])}</strong><span class="home-xp">{da(r["xp"])}</span>'
+                f'<small>{_e(match)}</small>{tag}' + (f'<small class="home-order">{label}</small>' if label else ''))
+        css = 'home-player'+(' is-new' if pid in new else '')
+        return (f'<a class="{css}" target="_self" href="?player_id={int(pid)}&amp;gw={int(event)}" '
+                f'aria-label="Se prognose for {_e(r["name"])}">{body}</a>')
+
+    lines = ''.join('<div class="home-line">'+''.join(token(i) for i in lineup['starters'] if pool[i]['position'] == pos)+'</div>'
+                    for pos in (1, 2, 3, 4))
+    order = {pid: 'Målmand' if pool[pid]['position'] == 1 else f'{n}. reserve' for n, pid in enumerate(lineup['bench'])}
+    bench = ''.join(token(i, order[i]) for i in lineup['bench'])
+    return (f'<div class="home-pitch" role="group" aria-label="Startopstilling">{lines}</div>'
+            f'<div class="home-bench" role="group" aria-label="Bænk i rækkefølge">{bench}</div>')
+
+
+def why(report, plan, decision, *, chips=None):
+    """At most three plain sentences, all from the saved report."""
+    event = decision['event']
+    rows = {r['player_id']: r for r in by_event(report['players_by_event'], event)}
+    lines = []
+    if decision['count'] == 1:
+        sold, bought = rows[decision['out'][0]], rows[decision['in'][0]]
+        lines.append(f"**{bought['name']}** ventes at give {da(bought['xp'])} point på {bought['expected_minutes']:.0f} minutter i GW{event}. "
+                     f"**{sold['name']}** står til {da(sold['xp'])} point på {sold['expected_minutes']:.0f} minutter.")
+    elif decision['count']:
+        total = lambda ids: da(sum(rows[i]['xp'] for i in ids))
+        lines.append(f"De nye spillere ventes at give {total(decision['in'])} point i GW{event}, dem du sælger {total(decision['out'])}.")
+    else:
+        later = next((s for s in plan['steps'][1:] if s['in']), None)
+        text = f'Ingen transfer er bedre end at gemme den i GW{event}.'
+        if later:
+            names = lambda ids: _join(rows[i]['name'] for i in ids)
+            text += f" Planen er at købe {names(later['in'])} for {names(later['out'])} i GW{later['event']}."
+        lines.append(text)
+    paired = plan.get('paired_horizon')
+    if paired and decision['plan_id'] != 'hold':
+        kept = GAIN_KEPT.get(model_family(report['forecast'].get('model_version')))
+        lines.append(f"Planen slår at beholde holdet i {paired['p_beat_hold']*100:.0f} % af simuleringerne. "
+                     f"Typisk ender den mellem {da(paired['gain_p10'], 0, sign=True)} og {da(paired['gain_p90'], 0, sign=True)} point."
+                     + (f' I vores test holdt cirka {kept*100:.0f} % af den lovede gevinst.' if kept else ''))
+    if chips:
+        lines.append(chips)
+    return lines
+
+
+def chip_line(profile, event):
+    """Only when a chip is about to expire."""
+    half, last = ('first', 19) if event <= 19 else ('second', 38)
+    rows = ((profile or {}).get('chip_inventory') or {}).get('halves', {}).get(half, {})
+    left = [LABELS[n] for n, r in rows.items() if r['status'] == 'available']
+    if not left or last-event > 4:
+        return None
+    rounds = last-event+1
+    return f"**{_join(left)}** skal bruges senest i GW{last}, altså inden for {rounds} runde{'r' if rounds != 1 else ''}."
+
+
+def _go(page):
+    st.session_state['page'] = page
+
+
+def _empty(title, text, button='Gå til Justér'):
+    st.html(f'<section class="home-card home-empty"><h1>{_e(title)}</h1><p>{_e(text)}</p></section>')
+    st.button(button, type='primary', on_click=_go, args=('Justér',))
+
+
+def render():
+    from fpl_model import prototype_data
+    from fpl_model.io import SnapshotError
+    from fpl_model.ui import my_team as base
+    root, now = base.LOCAL_ROOT, datetime.now(timezone.utc)
+    for key in ('player_id', 'gw'):  # leaving a player card: a reload should stay here
+        st.query_params.pop(key, None)
+    try:
+        paths = prototype_data.snapshot_paths(root/'data/raw')
+        if not paths:
+            raise ValueError('Der er ikke hentet data endnu.')
+        season = '2026-2027'
+        data = None
+        for path in paths:
+            try:
+                _, data, _ = base._load_local_choice(paths, path, season, allow_history_fallback=True)
+                break
+            except (SnapshotError, OSError, ValueError, KeyError, TypeError):
+                continue
+        if data is None:
+            raise ValueError('De hentede data kan ikke bruges.')
+    except (SnapshotError, OSError, ValueError, KeyError) as exc:
+        return _empty('Ingen data endnu', f'{exc} Hent dem på siden Justér.')
+    future = sorted((e for e in data['events'] if utc(e['deadline_time']) > now), key=lambda e: e['id'])
+    if not future:
+        return _empty('Ingen kommende runde', 'De hentede data har ingen kommende deadline. Hent nye data på siden Justér.')
+    event = future[0]
+    try:
+        profile = load_profile(root/'data/processed/my_team.json')
+    except (OSError, ValueError, KeyError):
+        return _empty('Hent dit hold først', 'Indtast dit hold-ID på siden Justér. Bank, transfers og chips regnes ud for dig.')
+
+    files = [p for sub in ('transfers', 'forecast_reviews') for p in (root/'artifacts'/sub).glob('*/report.json')]
+    stamp = tuple(sorted((str(p), p.stat().st_mtime_ns) for p in files))
+    reports, reviewed = base._checklist_inputs(str(root), stamp)
+    saved = latest_for_deadline(reports, event['id'], event['deadline_time'], ADVICE_MODEL)
+    report = None
+    if saved:
+        try:
+            report = json.loads(saved['path'].read_text())
+            decision = sequence_decision(report)
+        except (OSError, ValueError, KeyError):
+            report = None
+    if report is None:
+        return _empty(f"Intet forslag til GW{event['id']} endnu",
+                      f"Autopiloten laver det, når deadline nærmer sig ({friendly_time(event['deadline_time'])}). "
+                      'Du kan også beregne det selv på siden Justér.')
+
+    plan = next(p for p in report['packages'] if p['plan_id'] == decision['plan_id'])
+    rows = {r['player_id']: r for r in by_event(report['players_by_event'], decision['event'])}
+    name = lambda ids: [rows[i]['name'] for i in ids]
+    left = utc(event['deadline_time'])-now
+    days_left = (f'om {left.days} dag'+('e' if left.days != 1 else '') if left.days else
+                 f'om {int(left.total_seconds()//3600)} timer')
+    if not same_team(report, profile):
+        st.warning('Dit hold er ændret, siden forslaget blev beregnet. Beregn et nyt på siden Justér.')
+    elif left < timedelta(hours=36) and now-utc(data['as_of_at']) > STALE_DATA:
+        st.warning(f"Data er fra {friendly_time(data['as_of_at'])}. Hent nye på siden Justér, før du handler.")
+    weeks = [s['event'] for s in plan['steps']]
+    st.html(card_html(decision, names=name, captain=rows[by_event(plan['lineups'], decision['event'])['captain']]['name'],
+                      last_event=weeks[-1], days_left=days_left, deadline=friendly_time(event['deadline_time'])))
+
+    shown = weeks[0]
+    if len(weeks) > 1:
+        shown = st.segmented_control('Runde', weeks, default=weeks[0], format_func=lambda e: f'GW{e}',
+                                     key=f"home_week_{report.get('created_at')}", label_visibility='collapsed') or weeks[0]
+    step = next(s for s in plan['steps'] if s['event'] == shown)
+    if shown != weeks[0]:
+        week_names = {r['player_id']: r['name'] for r in by_event(report['players_by_event'], shown)}
+        move = (f"Planlagt: sælg {_join(week_names[i] for i in step['out'])}, køb {_join(week_names[i] for i in step['in'])}."
+                if step['in'] else 'Ingen transfer planlagt.')
+        st.caption(move+' Planen regnes ud igen før hver deadline og kan nå at ændre sig.')
+    clubs = {t['id']: t.get('short_name', '?') for t in data['teams']}
+    teams = {p['id']: p['team'] for p in data['players']}
+    flags = {p['id']: f"{p['chance_of_playing_next_round']} %" if p.get('chance_of_playing_next_round') is not None else 'Tvivl'
+             for p in data['players'] if p.get('status') not in ('a', None)}
+    st.html(pitch_html(by_event(report['players_by_event'], shown), by_event(plan['lineups'], shown), new=step['in'],
+                       media=official_media(data['players'], data['teams']), flags=flags if shown == weeks[0] else {}, event=shown,
+                       games=lambda pid: opponents(data['fixtures'], clubs, teams.get(pid), shown)))
+    st.caption('Tallet er spillerens forventede point. Anførerens tæller dobbelt. Tryk på en spiller for at se prognosen.')
+
+    st.subheader('Hvorfor?')
+    st.markdown('\n'.join('- '+line for line in why(report, plan, decision, chips=chip_line(profile, event['id']))))
+
+    finished = [e['id'] for e in data['events'] if e.get('finished') and e.get('data_checked')]
+    transfers = profile['free_transfers']
+    steps = week_checklist(event=event['id'], deadline_at=event['deadline_time'],
+                           last_finished_event=max(finished) if finished else None,
+                           data_ready=now-utc(data['as_of_at']) <= STALE_DATA, data_at=friendly_time(data['as_of_at']),
+                           team_ready=True, team_detail=f"Bank £{da(profile['bank']/10)}m · {transfers} gratis transfer"+('s' if transfers != 1 else ''),
+                           reports=reports, reviewed=reviewed)
+    for s in steps:
+        if s.get('created_at'):
+            s['detail'] = f"Gemt {friendly_time(s['created_at'])}"
+        s['detail'] = s['detail'].replace('nedenfor', 'på siden Justér')
+    missing = sum(s['state'] == 'todo' for s in steps)
+    with st.expander('Status: alt er klar' if not missing else f'Status: {missing} ting mangler'):
+        st.html(week_checklist_html(steps))

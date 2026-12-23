@@ -1,3 +1,4 @@
+from app_pages import planner_app
 from pathlib import Path
 from streamlit.testing.v1 import AppTest
 from test_my_team_app import setup
@@ -12,16 +13,16 @@ def test_standard_main_and_chip_workflow(monkeypatch,tmp_path):
     import requests
     monkeypatch.setattr(requests.sessions.Session,'request',lambda *a,**k: (_ for _ in ()).throw(AssertionError('network')))
     save_profile(ready_profile(),tmp_path/'data/processed/my_team.json')
-    app=AppTest.from_file(str(ROOT/'app.py')).run(timeout=30)
+    app=planner_app(str(ROOT/'app.py')).run(timeout=30)
     assert not app.exception
     assert not any(w.label=='Prognosemodel' for w in app.selectbox)
-    assert any('model v3' in w.value for w in app.caption)
+    assert any('Model v3' in w.value for w in app.caption)
     widget=next(w for w in app.selectbox if w.label=='Chip · GW5')
     widget.set_value('triple_captain').run()
     next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run(timeout=60)
     assert not app.exception
     assert app.session_state['transfer_result']['config']['chip_plan']=={5:'triple_captain'}
-    assert app.session_state['transfer_result']['forecast']['model_version']=='component_v3'
+    assert app.session_state['transfer_result']['forecast']['model_version'].split('__')[0]=='component_v3'
     assert any('Triple Captain' in d.value.to_string() for d in app.dataframe)
     next(b for b in app.button if b.label=='Gem hold').click().run()
     assert load_profile(tmp_path/'data/processed/my_team.json')['chip_inventory']['halves']['first']['wildcard']['status']=='available'
@@ -29,7 +30,7 @@ def test_standard_main_and_chip_workflow(monkeypatch,tmp_path):
 
 def test_analysis_still_has_model_choices(monkeypatch,tmp_path):
     setup(monkeypatch,tmp_path);save_profile(ready_profile(),tmp_path/'data/processed/my_team.json')
-    app=AppTest.from_file(str(ROOT/'app.py')).run(timeout=30)
+    app=planner_app(str(ROOT/'app.py')).run(timeout=30)
     next(w for w in app.radio if w.label=='Side').set_value('Analyse og eksperimenter').run(timeout=30)
     next(w for w in app.radio if w.label=='Analysevisning').set_value('Transferlaboratorium').run(timeout=30)
     assert not app.exception
@@ -40,7 +41,7 @@ def test_unsaved_chip_choice_provenance_is_stable_across_reruns(monkeypatch,tmp_
     setup(monkeypatch,tmp_path)
     from test_my_team import profile
     save_profile(profile(),tmp_path/'data/processed/my_team.json')
-    app=AppTest.from_file(str(ROOT/'app.py')).run(timeout=30)
+    app=planner_app(str(ROOT/'app.py')).run(timeout=30)
     next(w for w in app.selectbox if w.label=='Triple Captain · Første sæt · GW1–19').set_value('available').run()
     next(w for w in app.selectbox if w.label=='Chip · GW5').set_value('triple_captain').run()
     next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run(timeout=60)
@@ -51,7 +52,7 @@ def test_unsaved_chip_choice_provenance_is_stable_across_reruns(monkeypatch,tmp_
 
 def test_recommended_plan_is_initially_displayed_and_report_labels_are_clear(monkeypatch,tmp_path):
     setup(monkeypatch,tmp_path);save_profile(ready_profile(),tmp_path/'data/processed/my_team.json')
-    app=AppTest.from_file(str(ROOT/'app.py')).run(timeout=30)
+    app=planner_app(str(ROOT/'app.py')).run(timeout=30)
     next(w for w in app.selectbox if w.label=='Chip · GW5').set_value('triple_captain').run()
     next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run(timeout=60)
     r=app.session_state['transfer_result'];selected=next(w for w in app.selectbox if w.label=='Vis strategi').value
@@ -62,7 +63,7 @@ def test_recommended_plan_is_initially_displayed_and_report_labels_are_clear(mon
 def test_lab_editor_uses_its_own_widget_keys(monkeypatch,tmp_path):
     # Shared keys with Mit hold let the browser send empty values after a page switch.
     setup(monkeypatch,tmp_path);save_profile(ready_profile(),tmp_path/'data/processed/my_team.json')
-    app=AppTest.from_file(str(ROOT/'app.py')).run(timeout=30)
+    app=planner_app(str(ROOT/'app.py')).run(timeout=30)
     saved=ready_profile()
     assert app.session_state['owned_free']==saved['free_transfers']
     next(w for w in app.radio if w.label=='Side').set_value('Analyse og eksperimenter').run(timeout=30)
