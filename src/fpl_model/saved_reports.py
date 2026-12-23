@@ -11,7 +11,8 @@ from fpl_model.forecast_review import STANDARD_MODEL, model_family
 
 MODEL_LABELS = {
     STANDARD_MODEL: 'Standardmodel',
-    'component_minutes_v2': 'Minutmodel v2',
+    'component_minutes_v2': 'Minutmodel v2 (første udgave)',
+    'component_minutes_v2_1': 'Minutmodel v2.1',
     'component_attacking_odds_v1': 'Odds til angreb og forsvar',
 }
 
@@ -51,7 +52,7 @@ def saved_reports(root, *, standard_only=False):
 
 
 # Prospective assessment rounds for minutes model v2 (notes/evaluation_protocol.md).
-V2_MODEL = 'component_minutes_v2'
+V2_MODEL = 'component_minutes_v2_1'
 V2_ASSESSMENT_EVENTS = (17, 18, 19, 20)
 V2_WINDOW = f'GW{V2_ASSESSMENT_EVENTS[0]}–{V2_ASSESSMENT_EVENTS[-1]}'
 
@@ -101,11 +102,11 @@ def week_checklist(*, event, deadline_at, last_finished_event, data_ready, data_
              created_at=standard['created_at'] if standard else None),
     ]
     if event in V2_ASSESSMENT_EVENTS:
-        steps.append(dict(title='Gem forsøg med minutmodel v2', state='done' if v2 else 'todo',
-                          detail=('Gemt' if v2 else 'Analyse og eksperimenter → Transferlaboratorium → Minutmodel v2'),
+        steps.append(dict(title='Gem forsøg med minutmodel v2.1', state='done' if v2 else 'todo',
+                          detail=('Gemt' if v2 else 'Analyse og eksperimenter → Transferlaboratorium → Minutmodel v2.1'),
                           created_at=v2['created_at'] if v2 else None))
     else:
-        steps.append(dict(title='Gem forsøg med minutmodel v2', state='skip',
+        steps.append(dict(title='Gem forsøg med minutmodel v2.1', state='skip',
                           detail=f'Ikke nødvendig i GW{event} · afprøves i {V2_WINDOW}'))
     if last_finished_event:
         done = last_finished_event in reviewed

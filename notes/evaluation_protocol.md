@@ -45,25 +45,32 @@ Kun én komponent ændres ad gangen. Parametre må ikke justeres efter at have s
 
 | GW | Gemt kørsel | Point-CRPS model | Point-MAE model / ref | Minut-MAE regular model / ref | Forslag / behold | Forventet gevinst |
 |---|---|---:|---:|---:|---:|---:|
+| 6 (udvikling) | `artifacts/transfers/20261009T051834156876Z_23b7b98b` | 0,776 | 1,149 / 1,269 | 19,41 / 18,16 | 64 / 90 | 0,49 |
+| 7 (udvikling) | `artifacts/transfers/20261017T063218842919Z_2649d7b0` | 0,760 | 1,147 / 1,285 | 18,25 / 15,13 | 67 / 54 | 8,74 |
 | 8 (udvikling) | `artifacts/transfers/20261023T133449649991Z_6594f210` | 0,797 | 1,190 / 1,310 | 18,86 / 18,57 | 35 / 34 | 0,81 |
 | 9 (udvikling) | samme | 0,755 | 1,126 / 1,220 | 20,22 / 17,45 | 40 / 39 | 1,90 |
 | 10 (udvikling) | `artifacts/transfers/20261106T180710726635Z_8e580a61` | 0,720 | 1,074 / 1,133 | 16,73 / 16,00 | 60 / 59 | 2,29 |
-| 11 | | | | | | |
+| 11 | `artifacts/transfers/20261115T172725583325Z_bacc160d` | 0,859 | 1,253 / 1,340 | 20,65 / 19,30 | 35 / 35 | 1,20 |
 | 12–16 | ingen kørsel gemt før deadline | | | | | |
 
 GW8–9 er hentet fra efterkontrollen `artifacts/forecast_reviews/20261107T091352950331Z_42b770aa/report.json` (`forecast_review_v3`, udfaldssnapshot `42716fdf2d574c8bb88cfbcd8a1964ce`). Point-CRPS er modellens på de 593 fælles rækker; minut-MAE er gruppen `regular` (156 rækker pr. runde). Realiseret gevinst var +1 point i både GW8 og GW9. Kørslen fra 23. oktober tillod hits, men begge planer brugte nul. For GW10 er sidste gemte kørsel før deadline (6. november kl. 18:30 UTC) kørslen fra kl. 18:07 UTC, ikke kørslen fra 23. oktober. Den er efterkontrolleret i `artifacts/forecast_reviews/20261115T165659890631Z_12c9b54b/report.json` (`forecast_review_v3`, udfaldssnapshot `539c4edb0d8346fca9567cf112b57f59`, hentet 15. november, 672/672 spillere): 670 endelige udfald, 593 fælles rækker og 154 i `regular`. Realiseret gevinst var +1 point mod 2,29 forventet. Minutmodellen er igen dårligere end referencen for `regular` (bias −3,1 min), mens DNP-Brier for `regular` er bedre (0,039 mod 0,066) og 80%-dækningen er 0,82.
 
-Udviklingsrunderne samlet: realiseret gevinst +3 point mod 5,00 forventet. Det er tre runder og ikke evidens for noget; det er en baggrund for at holde øje med, om modellen systematisk overvurderer værdien af transfers.
+**Rettelse 23. december 2026:** tidligere stod her, at forslagene samlet havde givet +3 point mod 5,00 forventet. Det gjaldt kun GW8–10. Autopiloten fandt to ældre kørsler, der ikke var efterkontrolleret. I GW6 gav forslaget 64 point mod 90 ved at beholde holdet, altså −26, blandt andet på grund af et pointfradrag på 4. I GW7 var forslaget at spille Triple Captain uden transfers; de +13 skyldes chippen. Samlet for GW6–11 er forslagene dermed 10 point bagud, og uden chippen 23 point bagud. En enkelt dårlig runde fylder næsten det hele, så det beviser ikke, at modellen er dårlig, men der er heller ingen dokumenteret gevinst ved at følge transferforslagene.
+
+GW11 er efterkontrolleret 23. december i `artifacts/forecast_reviews/20261223T120427519876Z_03cf5d9a/report.json`.
 
 ## Registrerede kandidater
 
 | Kandidat | Frosset | Vurderingsrunder | Status |
 |---|---|---|---|
-| `component_minutes_v2` ([specifikation](minutes_v2.md)) | 15. november 2026, commit `0e5e6e4` | GW17–20 (oprindeligt GW12–15) | Afventer |
+| `component_minutes_v2` ([specifikation](minutes_v2.md)) | 15. november 2026, commit `0e5e6e4` | ingen | Trukket tilbage 23. december, før nogen vurderingsrunde |
+| `component_minutes_v2_1` (v2 uden fraværsreglen) | 23. december 2026, før GW17-deadline | GW17–20 | Afventer |
 
-For hver vurderingsrunde gemmes både en standardprognose og en v2-prognose før deadline, med samme datagrundlag, seed 42 og 3.000 scenarier. Begge efterkontrolleres mod samme endelige udfald.
+For hver vurderingsrunde gemmes både en standardprognose og en v2.1-prognose før deadline, med samme datagrundlag, seed 42 og 3.000 scenarier. Begge efterkontrolleres mod samme endelige udfald.
 
 ## Ændringer i protokollen
 
 - **15. november 2026, før GW11-deadline:** reglen for valg af kørsel gælder for hver model for sig. Uden den præcisering kunne en v2-kørsel, gemt efter standardkørslen, blive valgt som standardmodellens kørsel. Appens standardvalg i **Efter runden** og oprydningen i prognosecaches følger nu denne regel. Ingen runde er påvirket.
 - **23. december 2026, før GW17-deadline (26. december):** vurderingsrunderne for `component_minutes_v2` flyttes fra GW12–15 til GW17–20. Årsagen er, at der ikke blev gemt nogen prognose før deadline i GW12–16, hverken med standardmodellen eller v2. De runder indgår derfor heller ikke i logbogen eller den kumulative gevinst. Kandidaten, parametrene og acceptkriterierne er uændrede. Ændringen er skrevet, før nogen resultater for GW11–16 er efterkontrolleret.
+- **23. december 2026, før GW17-deadline:** `component_minutes_v2` trækkes tilbage og erstattes af `component_minutes_v2_1`, som er den samme model uden reglen "tilbage efter fravær". Efterkontrollen af GW11 viste, at reglen gav raske reserver alt for mange minutter. Kandidaten starter forfra på GW17–20, og acceptkriterierne er uændrede.
+- **23. december 2026, før GW17-deadline:** autopilotens faste indstillinger er horisont fire runder, `short_doubt_next_gw`, højst to transfers pr. runde og fire i alt, ingen hits og ingen chips. Bank, gratis transfers og salgspriser beregnes fra den offentlige transferhistorik; transfers foretaget efter seneste deadline antages at være nul.

@@ -11,7 +11,8 @@ _VARIANTS = {
     'component_role_minutes_v1': 'Forsøg med nylig spillerrolle',
     'component_role_transitions_v2': 'Forsøg med rolleskift i spilletid',
     'component_shared_goals_v1': 'Forsøg med fælles holdmål',
-    'component_minutes_v2': 'Minutmodel v2 (afprøves)',
+    'component_minutes_v2': 'Minutmodel v2 (første udgave)',
+    'component_minutes_v2_1': 'Minutmodel v2.1 (afprøves)',
 }
 
 
@@ -120,16 +121,14 @@ def render():
                    'næsten halvdelen af normaltrækkene ligger over 90 og klippes til 90. '
                    'Gennemsnittet bliver derfor omkring 86 minutter. Det passer med, at '
                    'standardmodellen undervurderer faste spilleres minutter med 1–3 minutter i GW8–10.')
-        st.markdown('**Minutmodel v2 (afprøves på GW17–20).** Spilletiden deles i tre trin: '
+        st.markdown('**Minutmodel v2.1 (afprøves på GW17–20).** Spilletiden deles i tre trin: '
                     'chancen for at starte, chancen for at komme ind *når spilleren ikke starter*, '
                     'og minutter givet rollen. Nyere kampe vægter mest: vægten halveres for hver '
                     '5 kampe bagud. Hvert trin trækkes mod positionens tal fra alle spilleres '
                     'tidligere kampe, med en styrke svarende til 2 kampe, så en målmand, der '
                     'ikke starter, næsten aldrig kommer ind. Ved start trækkes først, om '
                     'spilleren spiller hele kampen; ellers trækkes udskiftningstidspunktet. '
-                    'Dermed forsvinder afklipningsfejlen. Har spilleren misset mindst de 2 seneste '
-                    'kampe og er nu meldt klar, tæller fraværet ikke som tabt plads, men første '
-                    'kamp tilbage får startchancen ganget med 0,7.')
+                    'Dermed forsvinder afklipningsfejlen.')
         st.caption('v2 kan vælges i Transferlaboratoriet. Parametrene er fastlagt før evaluering '
                    'og må ikke justeres undervejs; se notes/minutes_v2.md.')
         st.caption('Manglende kampvis historik bruger aktuelle sæsonaggregater som proxy, '

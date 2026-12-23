@@ -1,0 +1,307 @@
+"""The weekly routine without a person pressing buttons.
+
+One run: refresh official data, rebuild the team from public history, review
+finished rounds, save one forecast per model for the next deadline and write a
+short briefing. It never logs in to FPL and never changes the FPL team.
+
+Safe to start often: `due` answers from local files whether anything needs
+doing, so an unnecessary start makes no network request.
+"""
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+import json
+import os
+from pathlib import Path
+
+from fpl_model.chips import LABELS
+from fpl_model.forecast_review import (STANDARD_MODEL, event_readiness, read_official_context,
+                                       review_forecast)
+from fpl_model.label_contracts import utc
+from fpl_model.models.baseline import BaselineConfig
+from fpl_model.model_evolution import EvolutionConfig
+from fpl_model.my_team import load_profile, save_profile, validate_profile
+from fpl_model.prototype_data import snapshot_paths
+from fpl_model.quick_refresh import (load_current_inputs, refresh_official_data,
+                                     select_history_snapshot)
+from fpl_model.readiness import assess_deadline_readiness
+from fpl_model.saved_reports import V2_ASSESSMENT_EVENTS, V2_MODEL, model_label, saved_reports
+from fpl_model.sequence_planner import compare_sequences
+from fpl_model.team_import import capture_team, make_draft
+from fpl_model.transfer_planner import forecast_bundle, save_report
+
+SEASON = '2026-2027'
+# Fixed settings, recorded in notes/evaluation_protocol.md.
+HORIZON, DRAWS, SEED, MAX_PER_GW, MAX_TOTAL = 4, 3000, 42, 2, 4
+FORECAST_WINDOW = timedelta(hours=36)  # save forecasts this close to a deadline
+REFRESH_AFTER = timedelta(hours=3)     # a newer saved run than this is recent enough
+CHECK_RESULTS_EVERY = timedelta(hours=20)
+
+
+def _now():
+    return datetime.now(timezone.utc)
+
+
+def _read(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _write(path, text):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    staged = path.with_name(path.name+'.tmp')
+    staged.write_text(text)
+    os.replace(staged, path)
+
+
+@contextmanager
+def single_run(root, now):
+    """Two overlapping starts must not both write forecasts."""
+    lock = Path(root)/'artifacts/autopilot/lock'
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    if lock.exists() and now.timestamp()-lock.stat().st_mtime > 2*3600:
+        lock.unlink()  # left behind by an interrupted run
+    try:
+        handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        raise RuntimeError('Autopiloten kører allerede.') from None
+    os.close(handle)
+    try:
+        yield
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def due(state, now):
+    """Reason to run now, or None. Uses only the previous run's saved state."""
+    if not state.get('deadlines'):
+        return 'første kørsel'
+    last = utc(state['finished_at'])
+    upcoming = [utc(d) for d in state['deadlines'].values() if utc(d) > now]
+    if not upcoming:
+        return 'ingen kendt kommende deadline'
+    if min(upcoming)-now <= FORECAST_WINDOW and now-last >= REFRESH_AFTER:
+        return 'deadline nærmer sig'
+    if any(last < utc(d) <= now for d in state['deadlines'].values()):
+        return 'en deadline er passeret siden sidst'
+    if state.get('awaiting_results') and now-last >= CHECK_RESULTS_EVERY:
+        return 'afventer resultater'
+    return None
+
+
+def models_for(event):
+    """Standard model always; the candidate only in its assessment rounds."""
+    models = [(STANDARD_MODEL, None)]
+    if event in V2_ASSESSMENT_EVENTS:
+        models.append((V2_MODEL, EvolutionConfig(shared_goals=False, minutes_method='minutes_v2')))
+    return models
+
+
+def current_team(root, data, entry_id, now):
+    """A team the user confirmed for this GW wins; otherwise rebuild it from public history."""
+    path = Path(root)/'data/processed/my_team.json'
+    saved = load_profile(path) if path.exists() else None
+    imported = capture_team(entry_id, Path(root)/'data/raw', with_economy=True)
+    provenance = (saved or {}).get('import_provenance') or {}
+    if saved and provenance.get('event') == imported['event'] and not saved.get('price_estimate_ids'):
+        try:
+            validate_profile(saved, data['players'], season=data['season'])
+            return saved, 'gemt hold'
+        except ValueError:
+            pass  # for example a price fall since it was saved; rebuild below
+    if not imported.get('economy'):
+        raise ValueError('Holdets bank og transfers kunne ikke beregnes sikkert: '
+                         + imported.get('economy_error', 'ukendt årsag'))
+    draft = make_draft(imported, data)
+    validate_profile(draft, data['players'], season=data['season'])
+    if saved:
+        _write(path.with_name('my_team.previous.json'), path.read_text())
+    save_profile(draft, path)
+    return draft, 'beregnet fra offentlig historik'
+
+
+def pending_reviews(root, context):
+    """Last pre-deadline run per model for each finished GW that has no scored review."""
+    scored = {}
+    for path in (Path(root)/'artifacts/forecast_reviews').glob('*/report.json'):
+        review = _read(path)
+        for event, result in (review.get('events') or {}).items():
+            if ((result or {}).get('model') or {}).get('n'):
+                scored.setdefault(review.get('forecast_sha256'), set()).add(int(event))
+    latest = {}
+    for row in saved_reports(root):
+        if not (row['deadline_at'] and row['created_at']) or utc(row['created_at']) >= utc(row['deadline_at']):
+            continue
+        key = (row['event'], row['model'])
+        if key not in latest or utc(row['created_at']) > utc(latest[key]['created_at']):
+            latest[key] = row
+    from fpl_model.prediction_evaluation import _sha
+    return [row for (event, _), row in sorted(latest.items())
+            if event_readiness(context, event)['status'] == 'context_final_labels_still_required'
+            and event not in scored.get(_sha(row['path']), set())]
+
+
+def review_summary(result, event, model):
+    """The few numbers the briefing and the protocol log need."""
+    scored = result['events'].get(str(event), result['events'].get(event))
+    own, reference = scored['model'], scored['reference']
+    plan = next((w for w in result['team_comparison']['per_gw'] if int(w['event']) == event), {})
+    regular = own['by_history_group']['regular']
+    return dict(event=event, model=model, point_crps=own['points']['crps'], point_mae=own['points']['mae'],
+                reference_point_mae=reference['points']['mae'], regular_minute_mae=regular['minutes']['mae'],
+                reference_regular_minute_mae=reference['by_history_group']['regular']['minutes']['mae'],
+                suggested=plan.get('suggested_net_points'), hold=plan.get('hold_net_points'),
+                predicted_gain=plan.get('predicted_gain'))
+
+
+def advice(report):
+    """The recommended plan for the next deadline, from the saved report alone."""
+    plan = next(p for p in report['packages'] if p['plan_id'] == report['recommendation']['plan_id'])
+    step, week = plan['steps'][0], plan['per_gw'][0]
+    event = step['event']
+    rows = report['players_by_event']
+    names = {r['player_id']: r['name'] for r in rows.get(event, rows.get(str(event)))}
+    lineup = plan['lineups'].get(event, plan['lineups'].get(str(event)))
+    return dict(event=event, model=report['forecast']['model_version'].split('__')[0],
+                sell=[names[i] for i in step['out']], buy=[names[i] for i in step['in']],
+                gain_next=week['gain_mean'], p_beat=week['p_beat_hold'],
+                gain_p10=week['gain_p10'], gain_p90=week['gain_p90'],
+                gain_horizon=plan['total_gain'], horizon=[s['event'] for s in plan['steps']],
+                bank_after=step['bank_after'], free_transfers_left=step['remaining'],
+                captain=names[lineup['captain']], vice_captain=names[lineup['vice_captain']],
+                starters=[names[i] for i in lineup['starters']], bench=[names[i] for i in lineup['bench']],
+                expected_points=week['mean'])
+
+
+def run(root, *, entry_id, now=None, force=False, log=print, request_interval=.5):
+    """Run what is due. Returns the state that was written, with status and briefing."""
+    root, now = Path(root), now or _now()
+    folder = root/'artifacts/autopilot'
+    state = _read(folder/'state.json')
+    reason = 'startet manuelt' if force else due(state, now)
+    if reason is None:
+        return dict(state, status='idle')
+    with single_run(root, now):
+        log(f'Autopilot: {reason}')
+        raw = root/'data/raw'
+        refreshed = refresh_official_data(raw, season=SEASON, known_paths=snapshot_paths(raw),
+                                          request_interval=request_interval)
+        context_path = refreshed['selected_snapshot']
+        history_path = select_history_snapshot(snapshot_paths(raw), context_path, season=SEASON)
+        if history_path is None:
+            raise ValueError('Ingen komplet spillerhistorik.')
+        data = load_current_inputs(context_path, history_path, season=SEASON, include_season_history=True)
+        log(f'Data klar ({refreshed["status"]})')
+
+        context, reviews = read_official_context(context_path), []
+        source = {k: data['input_sources']['history'][k] for k in ('snapshot_id', 'snapshot_path', 'manifest_sha256')}
+        source['as_of_at'] = data['input_sources']['history']['available_at']
+        for row in pending_reviews(root, context):
+            _, result = review_forecast(row['path'], data['histories'], root/'artifacts/forecast_reviews',
+                                        season=SEASON, context=context, outcome_source=source)
+            reviews.append(review_summary(result, row['event'], row['model']))
+            log(f'Efterkontrolleret GW{row["event"]} · {model_label(row["model"])}')
+
+        checked = _now()
+        readiness = assess_deadline_readiness(data, checked)
+        deadlines = {e['id']: e['deadline_time'] for e in data['events']}
+        upcoming = sorted(i for i, d in deadlines.items() if utc(d) > checked)
+        profile, team_source = current_team(root, data, entry_id, checked)
+        forecasts, problem = [], None
+        if not upcoming:
+            problem = 'Ingen kommende deadline.'
+        elif readiness['new_forecast_status'] != 'ready':
+            problem = 'Data er ikke komplette: '+', '.join(readiness['reasons'])
+        else:
+            events = upcoming[:HORIZON]
+            for family, evolution in models_for(events[0]):
+                bundle = forecast_bundle(data, events, BaselineConfig(), origin_at=_now().isoformat(),
+                                         cache_root=root/'artifacts/transfer_forecasts', draws=DRAWS, seed=SEED,
+                                         availability_policy='short_doubt_next_gw', evolution=evolution)
+                report = compare_sequences(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL)
+                report['input_readiness'] = dict(readiness, explicitly_accepted=False)
+                path = save_report(report, root/'artifacts/transfers')
+                forecasts.append(dict(advice(report), report=str(path)))
+                log(f'Gemt GW{events[0]} · {model_label(family)}')
+
+        pool = {p['id']: p for p in data['players']}
+        squad = [pool[p['player_id']] for p in profile['players']]
+        doubts = [dict(name=p['web_name'], news=p.get('news') or '', chance=p.get('chance_of_playing_next_round'))
+                  for p in squad if p.get('status') != 'a' or p.get('chance_of_playing_next_round') not in (None, 100)]
+        state = dict(status='problem' if problem else 'ready', reason=reason, problem=problem,
+                     finished_at=_now().isoformat(), data_at=data['as_of_at'],
+                     next_event=upcoming[0] if upcoming else None,
+                     deadlines={str(i): d for i, d in deadlines.items()},
+                     # Forecasts whose round is not final yet still need a later start.
+                     awaiting_results=any(utc(d) <= checked and not next(e for e in data['events'] if e['id'] == i).get('data_checked')
+                                          for i, d in deadlines.items()),
+                     team=dict(source=team_source, bank=profile['bank'], free_transfers=profile['free_transfers'],
+                               transfers_made=profile['transfers_made'], doubts=doubts,
+                               chips=_remaining_chips(profile, upcoming[0] if upcoming else 38)),
+                     forecasts=forecasts, reviews=reviews)
+        state['briefing'] = briefing(state)
+        _write(folder/'state.json', json.dumps(state, ensure_ascii=False, indent=2)+'\n')
+        _write(folder/'briefing.md', state['briefing'])
+        return state
+
+
+def _remaining_chips(profile, event):
+    half, last = ('first', 19) if event <= 19 else ('second', 38)
+    rows = ((profile.get('chip_inventory') or {}).get('halves') or {}).get(half) or {}
+    return dict(last_event=last, names=[LABELS[n] for n, r in rows.items() if r['status'] == 'available'])
+
+
+def _da(value, places=1, sign=False):
+    return (f'{value:+.{places}f}' if sign else f'{value:.{places}f}').replace('-', '−').replace('.', ',')
+
+
+def danish_time(value):
+    from fpl_model.ui.presentation import friendly_time
+    return friendly_time(value)
+
+
+def briefing(state):
+    """Plain Danish, readable on a phone; every number comes from the saved run."""
+    lines = []
+    if state['problem']:
+        lines += ['# FPL: ingen ny anbefaling', '', state['problem'], '']
+    if state['forecasts']:
+        main = state['forecasts'][0]
+        move = (f"Sælg {', '.join(main['sell'])} · køb {', '.join(main['buy'])}" if main['buy']
+                else 'Ingen transfer: behold holdet')
+        deadline = danish_time(state['deadlines'][str(main['event'])])
+        lines += [f"# GW{main['event']}: {move}", '', f'Deadline {deadline}.', '']
+        if main['buy']:
+            span = f"GW{main['horizon'][0]}–{main['horizon'][-1]}"
+            lines += [f"- Forventet gevinst: **{_da(main['gain_next'], sign=True)} point** i GW{main['event']}, "
+                      f"{_da(main['gain_horizon'], sign=True)} over {span}",
+                      f"- Bedre end at beholde i {main['p_beat']*100:.0f} % af scenarierne "
+                      f"(typisk {_da(main['gain_p10'], 0, True)} til {_da(main['gain_p90'], 0, True)} point)",
+                      f"- Bank bagefter: £{_da(main['bank_after']/10)}m · {main['free_transfers_left']} gratis tilbage"]
+        lines += [f"- Anfører: **{main['captain']}** (vice: {main['vice_captain']})",
+                  f"- Bænk: {', '.join(main['bench'])}"]
+        for other in state['forecasts'][1:]:
+            same = other['sell'] == main['sell'] and other['buy'] == main['buy'] and other['captain'] == main['captain']
+            view = ('er enig' if same else
+                    (f"sælger {', '.join(other['sell'])} og køber {', '.join(other['buy'])}" if other['buy'] else 'beholder holdet')
+                    + f", anfører {other['captain']}")
+            lines.append(f"- {model_label(other['model'])} (forsøg) {view}")
+        lines.append('')
+    team = state['team']
+    if team['doubts']:
+        lines += ['**Hold øje med:** '+'; '.join(
+            d['name']+(f" ({d['news']})" if d['news'] else '') for d in team['doubts']), '']
+    if team['chips']['names'] and state['next_event']:
+        left = team['chips']['last_event']-state['next_event']+1
+        if left <= 5:
+            lines += [f"**Chips, der udløber:** {', '.join(team['chips']['names'])} skal bruges senest i "
+                      f"GW{team['chips']['last_event']} ({left} runde{'r' if left != 1 else ''} tilbage).", '']
+    for r in state['reviews']:
+        if r['model'] == STANDARD_MODEL and r['suggested'] is not None:
+            lines += [f"**GW{r['event']} bagefter:** forslaget gav {r['suggested']:.0f} point mod {r['hold']:.0f} "
+                      f"ved at beholde (forventet {_da(r['predicted_gain'], sign=True)}).", '']
+    lines.append(f"_Holdet er {team['source']}: bank £{_da(team['bank']/10)}m, {team['free_transfers']} gratis. "
+                 'Transfers, du har lavet siden sidste deadline, er ikke med. Små gevinster kan være støj._')
+    return '\n'.join(lines)+'\n'

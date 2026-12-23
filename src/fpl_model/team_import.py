@@ -11,6 +11,7 @@ from fpl_model.io import SnapshotWriter
 from fpl_model.label_contracts import utc
 from fpl_model.my_team import reconcile_sale_prices
 from fpl_model.optimizer.squad import COUNTS
+from fpl_model.public_economy import chip_inventory, derive_economy, selling_price
 
 BASE='https://fantasy.premierleague.com/api/'
 
@@ -56,8 +57,8 @@ def _fetch(writer,client,endpoint,filename,clock):
         raise ValueError('FPL returnerede ikke et gyldigt JSON-svar. Dit gemte hold er uændret.') from None
 
 
-def capture_team(value,raw_root,*,session=None,clock=lambda:datetime.now(timezone.utc)):
-    """Three bounded public requests on a button press; finalize only validated imports."""
+def capture_team(value,raw_root,*,session=None,clock=lambda:datetime.now(timezone.utc),with_economy=False):
+    """Three bounded public requests; with_economy adds history and transfers (one more after a Free Hit)."""
     entry_id=parse_team_id(value);w=SnapshotWriter(raw_root,clock=clock)
     w.set_run_metadata(dict(purpose='public_team_import',entry_id=str(entry_id)))
     try:
@@ -70,6 +71,14 @@ def capture_team(value,raw_root,*,session=None,clock=lambda:datetime.now(timezon
             if event is None:raise ValueError('Holdet har endnu ingen offentlig GW-opstilling. Brug manuel indtastning indtil første deadline.')
             _integer(event,1,38)
             picks,observed=_fetch(w,client,f'entry/{entry_id}/event/{event}/picks/',prefix+f'picks_gw{event}.json',clock)
+            public_history=transfers=None
+            if with_economy:
+                public_history,_=_fetch(w,client,f'entry/{entry_id}/history/',prefix+'history.json',clock)
+                transfers,_=_fetch(w,client,f'entry/{entry_id}/transfers/',prefix+'transfers.json',clock)
+                if picks.get('active_chip')=='freehit' and event>1:
+                    # The permanent squad is the one from the GW before the Free Hit.
+                    permanent,_=_fetch(w,client,f'entry/{entry_id}/event/{event-1}/picks/',prefix+f'picks_gw{event-1}.json',clock)
+                    picks=dict(permanent,active_chip=None,entry_history=dict(permanent['entry_history'],event=event))
         rows=picks['picks'];history=picks['entry_history']
         if history['event']!=event:raise ValueError('FPL returnerede en anden GW end den ønskede.')
         if picks.get('active_chip')=='freehit':
@@ -89,6 +98,12 @@ def capture_team(value,raw_root,*,session=None,clock=lambda:datetime.now(timezon
             observed_at=observed,deadline_at=deadline.isoformat(),bank_at_deadline=bank,
             active_chip=picks.get('active_chip'),picks=sorted(rows,key=lambda p:p['position']),
             players=[{k:pool[i].get(k) for k in ('id','code','team','element_type','web_name','now_cost')} for i in ids])
+        if with_economy:
+            try:
+                result['economy']=derive_economy(ids,public_history,transfers,boot['elements'])
+                result['economy']['chip_inventory']=chip_inventory(public_history,season=season,confirmed_at=observed)
+            except ValueError as exc:
+                result.update(economy=None,economy_error=str(exc))
         path=w.finalize()
         result.update(snapshot_path=str(path),snapshot_id=w.run_id)
         return result
@@ -131,5 +146,15 @@ def make_draft(imported,data,*,previous=None,keep_existing=False):
                    price_estimate_ids=sorted(p['id'] for p in imported['players']),
                    bank=None,free_transfers=None,transfers_made=None)
         provenance['economy_source']='public_list_price_estimates_not_actual_selling_prices'
+        economy=imported.get('economy')
+        if economy:
+            # Verified against every published bank and hit; only transfers made
+            # after the latest deadline are unknown and assumed to be zero.
+            paid=economy['purchase_prices']
+            draft.update(bank=economy['bank'],free_transfers=economy['free_transfers'],transfers_made=0,
+                         price_estimate_ids=[],chip_inventory=economy['chip_inventory'],
+                         players=[dict(player_id=p['id'],selling_price=selling_price(paid[p['id']],pool[p['id']]['now_cost']))
+                                  for p in imported['players']])
+            provenance['economy_source']='derived_from_public_history'
     draft['import_provenance']=provenance
     return draft

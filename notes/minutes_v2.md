@@ -81,3 +81,20 @@ Det simple gennemsnit af tidligere minutter har minut-MAE 15,7 for `regular` på
 Kandidaten er hermed frosset. Den prospektive afprøvning afgør, om den accepteres.
 
 **23. december 2026: afprøvningen flyttet fra GW12–15 til GW17–20.** Der blev ikke gemt prognoser før deadline i GW12–16, hverken med standardmodellen eller v2, så ingen af de runder kan bruges. Modellen og alle parametre er uændrede siden frysningen.
+
+**23. december 2026, før GW17-deadline: v2.1 erstatter v2 som kandidat (`component_minutes_v2_1`).** Efterkontrollen af GW11 viste, at reglen "tilbage efter fravær" var skadelig. FPL's status "fuldt klar" kan ikke skelne en spiller, der vender tilbage fra skade, fra en rask reserve, der ikke bliver brugt. Reglen ramte 117 af de 593 fælles spillere og gav dem 27,7 forventede minutter; de spillede 4,8 i gennemsnit. Den tekniske kontrol fangede det ikke, fordi reglen var slået fra bagudrettet. For de øvrige 476 spillere var v1 og v2 næsten ens (point-CRPS 1,013 og 1,016).
+
+v2.1 er v2 uden den regel. Alle øvrige parametre er de samme som ved frysningen 15. november. Live-modellen er dermed den samme, som den bagudrettede test måler.
+
+Bagudrettet test på GW11–16, som er spillet efter frysningen (seed 42, 1.000 scenarier, 3.558 rækker, heraf 870 `regular`):
+
+| | v1 | v2.1 | Simpelt gennemsnit |
+|---|---:|---:|---:|
+| Point-CRPS, alle | 0,814 | 0,793 | |
+| Point-MAE, alle | 1,280 | 1,205 | 1,235 |
+| DNP-Brier, alle | 0,107 | 0,099 | |
+| Point-CRPS, `regular` | 1,647 | 1,636 | |
+| Minut-MAE, `regular` | 21,3 | 18,9 | 19,0 |
+| Minut-bias, `regular` | +3,1 | +5,9 | |
+
+v2.1 er bedst på begge primære mål i hver af de seks runder. Forbehold: testen bruger ikke skadesstatus, og beslutningen om at fjerne reglen er truffet efter at have set GW11. Overvurderingen af faste spilleres minutter er vokset og ligger tæt på blokeringsgrænsen (3 minutter længere fra 0 end v1). Resultatet erstatter ikke den prospektive afprøvning på GW17–20.

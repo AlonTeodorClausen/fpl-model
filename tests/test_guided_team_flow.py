@@ -89,7 +89,7 @@ def test_guest_team_import_captures_outside_shared_raw_data(monkeypatch, tmp_pat
     import fpl_model.ui.team_import as importer
     captured_roots = []
 
-    def capture(_value, raw_root):
+    def capture(_value, raw_root,**_):
         captured_roots.append(raw_root)
         raise ValueError('Import unavailable in offline test')
 

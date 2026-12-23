@@ -1,7 +1,7 @@
 # Always use the project's own virtual environment.
 PY := .venv/bin/python
 
-.PHONY: install test test-live app lock prune-caches
+.PHONY: install test test-live app autopilot lock prune-caches
 
 install:
 	$(PY) -m pip install -r requirements.lock
@@ -14,6 +14,9 @@ test-live:
 
 app:
 	$(PY) -m streamlit run app.py --server.address 127.0.0.1 --browser.gatherUsageStats false
+
+autopilot:
+	$(PY) scripts/autopilot.py
 
 lock:
 	{ echo "# Exact versions tested with Python 3.14 (pip freeze of .venv)."; \

@@ -11,14 +11,14 @@ import numpy as np
 from fpl_model.history_coverage import history_window
 from fpl_model.label_contracts import utc
 
-VERSION = 'component_minutes_v2'
+# v2.1 = v2 without the return-from-absence rule, which treated fit bench players
+# as returning starters (notes/minutes_v2.md, 23 December 2026).
+VERSION = 'component_minutes_v2_1'
 HALF_LIFE_MATCHES = 5.0
 PRIOR_MATCHES = 2.0  # form level: weighted recent matches -> player's season level
 SEASON_PRIOR_MATCHES = 1.0  # season level: player's season -> v1 start prior / position rates
 FULL_MATCH_MINUTES = 89
 EARLY_EXIT_SD = 12.0
-RETURN_START_FACTOR = 0.7
-RETURN_MIN_MISSED = 2
 FALLBACK_PRIOR = dict(full_match=0.6, early_exit_minutes=70.0)
 
 
@@ -59,30 +59,16 @@ def position_priors(players, histories, past, config):
     return result
 
 
-def returning_from_absence(rows, player):
-    """Trailing missed matches count as absence only if FPL now says fully fit."""
-    missed = 0
-    for r in reversed(rows):
-        if r['minutes'] > 0:
-            break
-        missed += 1
-    chance = player.get('chance_of_playing_next_round')
-    fit = player.get('status') == 'a' and chance in (None, 100)
-    return missed if missed >= RETURN_MIN_MISSED and fit else 0
-
-
-def apply_minutes_v2(par, history, prior, player, *, live):
+def apply_minutes_v2(par, history, prior):
     e = par['explanation']
     rows = _sorted(history)
     if len(rows) < 2 or par['history_coverage'] != 'complete_observed_window' or not _known(rows):
         e['role'] = dict(method=VERSION, status='fallback',
                          reason='requires_two_complete_final_rows_with_known_starts')
         return
-    missed = returning_from_absence(rows, player) if live else 0
-    used = rows[:len(rows)-missed]
-    w = 2.0**(-np.arange(len(used)-1, -1, -1)/HALF_LIFE_MATCHES)
-    start = np.array([bool(r['starts']) for r in used], dtype=bool)
-    mins = np.array([r['minutes'] for r in used], dtype=float)
+    w = 2.0**(-np.arange(len(rows)-1, -1, -1)/HALF_LIFE_MATCHES)
+    start = np.array([bool(r['starts']) for r in rows], dtype=bool)
+    mins = np.array([r['minutes'] for r in rows], dtype=float)
     sub = ~start & (mins > 0)
     full = start & (mins >= FULL_MATCH_MINUTES)
     early = start & ~full
@@ -93,7 +79,7 @@ def apply_minutes_v2(par, history, prior, player, *, live):
 
     # Season level: unweighted own season, shrunk like v1 (start) or to position rates.
     season = dict(
-        start=smooth(start.sum(), len(used), e['prior_start'], c),
+        start=smooth(start.sum(), len(rows), e['prior_start'], c),
         sub_given_no_start=smooth(sub.sum(), (~start).sum(), prior['sub_given_no_start'], c),
         full_match=smooth(full.sum(), start.sum(), prior['full_match'], c),
         early_exit_minutes=smooth((mins*early).sum(), early.sum(), prior['early_exit_minutes'], c),
@@ -105,10 +91,6 @@ def apply_minutes_v2(par, history, prior, player, *, live):
     early_minutes = smooth((w*mins*early).sum(), (w*early).sum(), season['early_exit_minutes'], k)
     sub_minutes = smooth((w*mins*sub).sum(), (w*sub).sum(), season['sub_minutes'], k)
     p_sub = (1-p_start)*p_sub_ns
-    if missed:
-        moved = p_start*(1-RETURN_START_FACTOR)
-        p_start -= moved
-        p_sub += moved
     early_minutes = float(np.clip(early_minutes, 1, FULL_MATCH_MINUTES-1))
     sub_minutes = float(np.clip(sub_minutes, 1, 59))
     factor = e['injury_factor']
@@ -119,8 +101,7 @@ def apply_minutes_v2(par, history, prior, player, *, live):
     e['role'] = dict(method=VERSION, status='estimated', position_prior=prior,
                      half_life_matches=HALF_LIFE_MATCHES, prior_matches=k,
                      season_prior_matches=c, season_level=season,
-                     fixture_ids=[r['fixture_id'] for r in used], weights=w.tolist(),
-                     returning_after_missed_matches=missed,
+                     fixture_ids=[r['fixture_id'] for r in rows], weights=w.tolist(),
                      p_start_given_available=p_start, p_sub_given_available=p_sub,
                      p_sub_given_no_start=p_sub_ns, full_match_prob=p_full,
                      early_exit_minutes=early_minutes, sub_minutes=sub_minutes)

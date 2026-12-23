@@ -16,6 +16,10 @@ make app
 
 Åbn http://127.0.0.1:8501. `make test` kører de offline tests. Alle kommandoer bruger projektets egen `.venv`.
 
+## Autopilot
+
+`make autopilot` klarer rutinen herunder: henter data, beregner bank, gratis transfers, salgspriser og chips fra din offentlige FPL-historik, efterkontrollerer færdige runder, gemmer en kørsel med hver model og skriver en kort anbefaling i `artifacts/autopilot/briefing.md`. Den gør kun noget, når det er nødvendigt, og logger aldrig ind på FPL. Transfers, du har lavet efter seneste deadline, kan den ikke se: ret i så fald holdet i appen og tryk **Gem hold**, så bruges det.
+
 ## Arbejdsgang hver runde
 
 1. **Hent data.** Når forrige runde er færdigspillet og FPL har bekræftet resultaterne, hent frisk data med knappen **Hent seneste data** på **Mit hold**, eller fra terminalen:
@@ -24,9 +28,9 @@ make app
    .venv/bin/python scripts/capture_all_players.py --season 2026-2027 --request-interval 0.5
    ```
 
-2. **Opdatér dit hold.** På **Mit hold**: hent holdet med dit hold-ID, bekræft bank, gratis transfers og transfers allerede foretaget, og tryk **Gem hold**. FPL offentliggør ikke dine præcise salgsværdier, så listepriserne er estimater. Kontrollér salgsværdien for de spillere, du overvejer at sælge.
+2. **Opdatér dit hold.** På **Mit hold**: hent holdet med dit hold-ID, kontrollér de beregnede tal, ret transfers, du har lavet siden sidste deadline, og tryk **Gem hold**.
 3. **Planlæg og sammenlign.** Vælg horisont og tryk **Sammenlign transferforslag**. Resultatet viser den anbefalede handling, den forventede gevinst mod at beholde holdet og opstillingen.
-4. **Gem før deadline.** Den sidste gemte kørsel før deadline er den, der tæller i evalueringen. Under afprøvningen af minutmodel v2 (GW17–20) gemmes også en kørsel med v2 i **Analyse og eksperimenter → Transferlaboratorium**.
+4. **Gem før deadline.** Den sidste gemte kørsel før deadline er den, der tæller i evalueringen. Under afprøvningen af minutmodel v2.1 (GW17–20) gemmes også en kørsel med v2 i **Analyse og eksperimenter → Transferlaboratorium**.
 5. **Efterkontrollér.** Når runden er færdig og nye data er hentet: **Analyse og eksperimenter → Efter runden** sammenligner den gemte prognose med de faktiske udfald.
 
 ## Modellen kort
@@ -34,7 +38,7 @@ make app
 For hver spiller og kamp estimeres spilletid (start, indhop eller ingen spilletid, og minutter), mål og assists ud fra xG/xA, holdets mål for og imod, clean sheets, bonus og øvrige hændelser. Tusindvis af scenarier giver en pointfordeling for hver spiller og for dit hold. Optimeringen finder de bedste lovlige transfers, opstilling og anfører. Siden **Model** i appen forklarer hvert trin med formler og et regneeksempel.
 
 - **Standardmodellen** (`component_baseline_v1`) bruges på **Mit hold**.
-- **Minutmodel v2** ændrer kun spilletiden og afprøves på GW17–20. Se [specifikation og udviklingskontrol](notes/minutes_v2.md).
+- **Minutmodel v2.1** ændrer kun spilletiden og afprøves på GW17–20. Se [specifikation og udviklingskontrol](notes/minutes_v2.md).
 - **Odds til angreb og forsvar** kan vælges i Transferlaboratoriet, hvis der er hentet odds.
 - Alle andre forsøg er pensioneret. Se [status for alle modelforsøg](notes/experiments.md).
 
@@ -45,7 +49,8 @@ Hvordan prognoser og nye modeller vurderes, er fastlagt på forhånd i [evalueri
 - Fordelingerne er **ikke dokumenteret kalibrerede**. Få runder er evalueret prospektivt.
 - Spilletid er uafhængig mellem spillere. Modellen kender ikke en sammenhængende startellever.
 - Skadesstatus er FPL's officielle chance for næste runde. Senere runder er scenarier, ikke prognoser for raskmelding.
-- Salgsværdier fra holdimporten er estimater, og forslaget kan derfor overvurdere din bank.
+- Bank, gratis transfers og salgspriser beregnes fra offentlig historik og kontrolleres mod FPL's tal. Stemmer de ikke, bruges listepriser som markerede estimater.
+- De gemte transferforslag har endnu ikke vist en dokumenteret gevinst; se logbogen i evalueringsprotokollen.
 - Bonus er en tilnærmelse, ikke en fuld BPS-beregning.
 - Optimeringen maksimerer forventede point. Den tager ikke højde for rang, ejerskab eller risikovilje.
 

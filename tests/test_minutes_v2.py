@@ -4,8 +4,7 @@ import copy
 import numpy as np
 import pytest
 
-from fpl_model.minutes_v2 import (FULL_MATCH_MINUTES, VERSION, draw_start_minutes,
-                                  returning_from_absence)
+from fpl_model.minutes_v2 import (FULL_MATCH_MINUTES, VERSION, draw_start_minutes)
 from fpl_model.model_evolution import EvolutionConfig
 from fpl_model.models.baseline import BaselineConfig
 from fpl_model.simulation import simulate
@@ -58,30 +57,21 @@ def test_recent_matches_weigh_more():
             if r['player_id'] == 3:
                 r['minutes'] = pattern[r['event']-1]
                 r['starts'] = int(r['minutes'] >= 60)
-    # Retrospective: isolate recency weighting from the live return-from-absence rule.
     a = simulate(lost, 5, BaselineConfig(), draws=200, seed=4, evolution=v2(), retrospective=True)
     b = simulate(gained, 5, BaselineConfig(), draws=200, seed=4, evolution=v2(), retrospective=True)
     assert b.parameters[3]['p_start'] > a.parameters[3]['p_start']
 
 
-def test_return_from_absence_only_when_fit_and_live():
-    rows = [dict(minutes=m) for m in (90, 90, 90, 0, 0)]
-    assert returning_from_absence(rows, dict(status='a', chance_of_playing_next_round=None)) == 2
-    assert returning_from_absence(rows, dict(status='d', chance_of_playing_next_round=75)) == 0
-    assert returning_from_absence(rows[:-1], dict(status='a')) == 0
+def test_fit_bench_player_is_not_treated_as_a_returning_starter():
     d = pool()
     for r in d['histories']:
         if r['player_id'] == 1 and r['event'] >= 3:
             r['minutes'], r['starts'] = 0, 0
     live = simulate(d, 5, BaselineConfig(), draws=200, seed=5, evolution=v2())
-    role = live.explanations[1]['role']
-    assert role['returning_after_missed_matches'] == 2
-    # Absence rows do not count as lost place; first match back is damped by 0.7.
-    assert role['fixture_ids'] == [1, 2]
-    undamped = role['p_start_given_available']/0.7
-    assert role['p_sub_given_available'] >= undamped*0.3 - 1e-12
     retro = simulate(d, 5, BaselineConfig(), draws=200, seed=5, evolution=v2(), retrospective=True)
-    assert retro.explanations[1]['role']['returning_after_missed_matches'] == 0
+    # Missed matches count, and the live model is the one the backtest measures.
+    assert live.explanations[1]['role']['fixture_ids'] == [1, 2, 3, 4]
+    assert live.parameters[1]['p_start'] == pytest.approx(retro.parameters[1]['p_start'])
 
 
 def test_short_history_keeps_baseline_with_fallback():

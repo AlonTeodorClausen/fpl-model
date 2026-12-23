@@ -29,7 +29,8 @@ def metric_rows(variants,group=None):
 def _model_label(choice):
     model=choice.get('model')
     if model in (None,STANDARD_MODEL):return ''
-    return ' · minutmodel v2' if model=='component_minutes_v2' else f' · {model}'
+    from fpl_model.saved_reports import MODEL_LABELS
+    return ' · '+MODEL_LABELS.get(model,model)
 
 
 def preferred_review_index(choices,context,now):

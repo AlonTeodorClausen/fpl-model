@@ -32,7 +32,7 @@ def test_app_keeps_standard_default_and_minutes_v2_has_no_implicit_odds(monkeypa
     next(w for w in app.radio if w.label=='Analysevisning').set_value('Transferlaboratorium').run(timeout=30)
     model=next(w for w in app.selectbox if w.label=='Prognosemodel')
     assert model.value=='Standardmodel'
-    model.set_value('Eksperiment · minutmodel v2').run()
+    model.set_value('Eksperiment · minutmodel v2.1').run()
     assert not app.exception
     assert not any(w.label=='Gemt odds-snapshot' for w in app.selectbox)
     import fpl_model.ui.my_team as ui

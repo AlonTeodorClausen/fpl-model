@@ -8,7 +8,7 @@ import streamlit as st
 
 BASELINE = 'Standardmodel'
 ATTACK_ODDS = 'Odds til angreb og forsvar · William Hill'
-MINUTES_V2 = 'Eksperiment · minutmodel v2'
+MINUTES_V2 = 'Eksperiment · minutmodel v2.1'
 MODELS = [BASELINE, ATTACK_ODDS, MINUTES_V2]
 
 

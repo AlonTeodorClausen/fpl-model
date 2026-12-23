@@ -6,7 +6,7 @@ Samme oversigt vises under **Analyse og eksperimenter**. Kilden er `src/fpl_mode
 |---|---|---|---|
 | Standardmodel (`component_baseline_v1`) | Standard | Hele prognosen | Reference. Bedre point-MAE end det simple gennemsnit i GW8–10, men dårligere minut-MAE for faste spillere. |
 | [Odds til angreb og forsvar](attacking_odds.md) | Tilvalg | Mål, assists og clean sheets fra bookmakerodds | Endnu ikke efterkontrolleret på endelige udfald. Kræver manuelt hentede odds. |
-| [Minutmodel v2](minutes_v2.md) | Afprøves | Kun spilletid | Frosset 15. november. Afprøves prospektivt på GW17–20. |
+| [Minutmodel v2.1](minutes_v2.md) | Afprøves | Kun spilletid | Slår standardmodellen på alle seks runder GW11–16 i en bagudrettet test. Afprøves prospektivt på GW17–20. |
 | [Defensiv oddsvariant](defensive_odds.md) | Pensioneret | Kun clean sheets og indkasserede mål | 0 af 10 kampe fik odds i testen. Dækket af oddsmodellen for angreb og forsvar. |
 | [Rolle, returminutter og fælles mål](model_evolution.md) | Pensioneret | Nyere rollehistorik, returantagelser, fælles holdmål | Faste spilleres minut-MAE 21,46 → 22,92. Afløses af v2. |
 | [Rollespecifik spilletid](role_minutes.md) | Pensioneret | Spilletid ud fra rolle | Det simple gennemsnit var stadig bedre samlet. Afløses af v2. |

@@ -21,7 +21,7 @@ def prepare(monkeypatch,tmp_path):
                 bank_at_deadline=7,picks=picks['picks'],players=[p for p in boot['elements'] if p['id'] in {r['element'] for r in picks['picks']}],
                 snapshot_id='mock-snapshot',snapshot_path=str(tmp_path/'raw/mock-snapshot'))
     calls=[]
-    def capture(value,root):calls.append(value);return deepcopy(result)
+    def capture(value,root,**_):calls.append(value);return deepcopy(result)
     monkeypatch.setattr(importer,'capture_team',capture)
     path=tmp_path/'data/processed/my_team.json';save_profile(profile(),path)
     return result,calls,path,importer

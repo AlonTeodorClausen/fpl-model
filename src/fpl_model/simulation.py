@@ -124,7 +124,7 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
             par['fallbacks']=sorted(set(par['fallbacks']+[coverage['state']]))
         if evolution:
             if evolution.minutes_method=='minutes_v2':
-                apply_minutes_v2(par,own if coverage['usable'] else [],priors[p['element_type']],p,live=not retrospective)
+                apply_minutes_v2(par,own if coverage['usable'] else [],priors[p['element_type']])
             elif evolution.minutes_method=='role_transitions_v2':apply_role_transition(par,priors.get(p['id']))
             else:apply_role(par,own,priors[p['element_type']],evolution,config)
         original_params[p['id']]=deepcopy(par)
