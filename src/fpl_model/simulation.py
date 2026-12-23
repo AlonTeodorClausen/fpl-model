@@ -103,6 +103,8 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
                  and (retrospective or (r.get('available_at') is not None
                                        and utc(r['available_at']) <= cutoff))]
     params = {}; explanations = {}; original_params = {}; match_audit=[]
+    rows_by_player = {}
+    for r in histories: rows_by_player.setdefault(r['player_id'],[]).append(r)
     if evolution:
         from fpl_model.model_evolution import position_priors, apply_role, apply_return_assumption, allocate_shared_goals
         from fpl_model.role_minutes import build_role_priors, apply_role_transition
@@ -114,12 +116,15 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
                 if evolution.minutes_method=='minutes_v2' else
                 position_priors(pool,histories,past,config))
     for p in players:
-        own=[r for r in histories if r['player_id']==p['id']]
+        own=rows_by_player.get(p['id'],[])
         coverage=history_window(own,past,p['team'])
         par=player_parameters(p,own if coverage['usable'] else [],coverage['expected_rows'],config,
                               allow_aggregates=not retrospective)
         par['expected_missing_fixture_ids']=coverage['expected_missing_fixture_ids']
         par['history_coverage']=coverage['state']
+        if data.get('defensive_points') is False:
+            # Seasons before 2025-26 gave no points for defensive contributions.
+            par['defensive_contribution']=0.
         if not coverage['usable']:
             par['fallbacks']=sorted(set(par['fallbacks']+[coverage['state']]))
         if evolution:

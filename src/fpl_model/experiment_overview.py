@@ -15,7 +15,7 @@ EXPERIMENTS = [
     dict(name='Minutmodel v2.1', version='component_minutes_v2_1', status='Afprøves',
          changes='Kun spilletid: startchance, indhop når spilleren ikke starter og minutter givet rolle '
                  'estimeres hver for sig, nyere kampe vægter mest, hele kampe trækkes for sig.',
-         result='Slår standardmodellen på alle seks runder GW11–16 i en bagudrettet test. Afprøves prospektivt på GW17–20.',
+         result='Bedre prognoser end standardmodellen i 105 af 105 runder i tre tidligere sæsoner. Afprøves prospektivt på GW17–20.',
          note='minutes_v2.md'),
     dict(name='Defensiv oddsvariant', version='component_defensive_odds_v1', status='Pensioneret',
          changes='Kun clean sheets og indkasserede mål fra odds.',

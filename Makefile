@@ -1,7 +1,7 @@
 # Always use the project's own virtual environment.
 PY := .venv/bin/python
 
-.PHONY: install test test-live app autopilot lock prune-caches
+.PHONY: install test test-live app autopilot season-test lock prune-caches
 
 install:
 	$(PY) -m pip install -r requirements.lock
@@ -17,6 +17,10 @@ app:
 
 autopilot:
 	$(PY) scripts/autopilot.py
+
+season-test:
+	$(PY) scripts/fetch_history.py
+	$(PY) scripts/season_backtest.py
 
 lock:
 	{ echo "# Exact versions tested with Python 3.14 (pip freeze of .venv)."; \
