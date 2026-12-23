@@ -1,18 +1,20 @@
 """Read-only, code-grounded methodology for the forecast and decision model."""
 import streamlit as st
 
+from fpl_model.forecast_review import model_family
 from fpl_model.models.baseline import BaselineConfig, model_version, player_parameters
 
 
 _VARIANTS = {
-    'component_baseline_v1': 'Standardprognose',
+    'component_baseline_v1': 'Tidligere model',
     'component_defensive_odds_v1': 'Odds kun til forsvar',
     'component_attacking_odds_v1': 'Odds til angreb og forsvar',
     'component_role_minutes_v1': 'Forsøg med nylig spillerrolle',
     'component_role_transitions_v2': 'Forsøg med rolleskift i spilletid',
     'component_shared_goals_v1': 'Forsøg med fælles holdmål',
     'component_minutes_v2': 'Minutmodel v2 (første udgave)',
-    'component_minutes_v2_1': 'Minutmodel v2.1 (afprøves)',
+    'component_minutes_v2_1': 'Minutmodel v2.1',
+    'component_v3': 'Model v3',
 }
 
 
@@ -49,21 +51,29 @@ def render():
     config = BaselineConfig()
     standard = model_version(config)
     st.title('Sådan virker modellen')
-    st.markdown(f'**Standard på Mit hold:** `{standard}` — en parametrisk Monte Carlo-model '
-                'uden odds eller løbende ML-træning. Analyse og eksperimenter ændrer ikke standarden.')
+    st.markdown('**Mit hold bruger model v3.** Den regner sig frem i tre trin: hvor meget hver spiller '
+                'kommer til at spille, hvor mange mål og assists det plejer at give mod netop den modstander, '
+                'og hvad det bliver til i point. Runden simuleres tusindvis af gange, så du får både et gennemsnit '
+                'og et realistisk spænd.')
+    st.markdown('**Hvad er bevist?** Prognoserne var bedre end den tidligere models i alle 35 runder af 2025/26, '
+                'en sæson v3 ikke er trænet på. Transferrådene slog et simpelt pointgennemsnit med 28 point på den '
+                'sæson, men usikkerheden er så stor, at det kan være held. Cirka 55 % af den lovede gevinst holdt.')
+    st.caption(f'Formlerne herunder beskriver den tidligere model, `{standard}`, som v3 bygger videre på. '
+               'Forskellene er spilletid (afsnit 2) og holdstyrke (afsnit 3). Den tidligere model gemmes stadig '
+               'hver runde som sammenligning.')
     for key, area in (('transfer_result', 'Mit hold'), ('lab_transfer_result', 'Analyse og eksperimenter')):
         report = st.session_state.get(key)
         forecast = report.get('forecast') if isinstance(report, dict) else None
         if isinstance(forecast, dict) and forecast.get('model_version'):
             version = forecast['model_version']
             st.markdown(f'**Åbent forslag under {area}:** '
-                        f'{_VARIANTS.get(version, "Forsøgsvariant")} (`{version}`).')
+                        f'{_VARIANTS.get(model_family(version), "Forsøgsvariant")} (`{version}`).')
     st.markdown('**Det estimerede objekt:** en diskret fordeling af FPL-point for spiller $i$ '
                 'i gameweek $g$, $Y_{ig}$. Modellen estimerer først spilletid og hændelsesrater, '
                 'simulerer dernæst point og overlader holdvalget til en separat optimizer.')
 
     with st.expander('1 · Data og informationssæt', expanded=True):
-        st.markdown('**Datakilder i standardmodellen:** Officiel FPL API leverer '
+        st.markdown('**Datakilder:** Officiel FPL API leverer '
                     '`bootstrap-static`, `fixtures` og spillerens `element-summary`. '
                     'The Odds API bruges kun, når en oddsvariant er valgt.')
         st.dataframe([
@@ -120,17 +130,13 @@ def render():
                    'der altid spiller hele kampen, har et center på omkring 89 minutter, men '
                    'næsten halvdelen af normaltrækkene ligger over 90 og klippes til 90. '
                    'Gennemsnittet bliver derfor omkring 86 minutter. Det passer med, at '
-                   'standardmodellen undervurderer faste spilleres minutter med 1–3 minutter i GW8–10.')
-        st.markdown('**Minutmodel v2.1 (afprøves på GW17–20).** Spilletiden deles i tre trin: '
-                    'chancen for at starte, chancen for at komme ind *når spilleren ikke starter*, '
-                    'og minutter givet rollen. Nyere kampe vægter mest: vægten halveres for hver '
-                    '5 kampe bagud. Hvert trin trækkes mod positionens tal fra alle spilleres '
-                    'tidligere kampe, med en styrke svarende til 2 kampe, så en målmand, der '
-                    'ikke starter, næsten aldrig kommer ind. Ved start trækkes først, om '
-                    'spilleren spiller hele kampen; ellers trækkes udskiftningstidspunktet. '
-                    'Dermed forsvinder afklipningsfejlen.')
-        st.caption('v2 kan vælges i Transferlaboratoriet. Parametrene er fastlagt før evaluering '
-                   'og må ikke justeres undervejs; se notes/minutes_v2.md.')
+                   'den tidligere model undervurderer faste spilleres minutter med 1–3 minutter i GW8–10.')
+        st.markdown('**Sådan gør v3 i stedet:** Modellen har lært af to hele sæsoner, hvad der faktisk '
+                    'afgør, om en spiller starter: især minutterne i de seneste kampe, og hvor mange kampe i træk '
+                    'han har misset. Den regner for sig på næste runde og på runder længere fremme, fordi en '
+                    'startplads er mindre sikker om en måned. Holdenes angreb og forsvar måles på xG frem for mål '
+                    'og justeres for de modstandere, de har mødt.')
+        st.caption('Se notes/model_v3.md for træning og test.')
         st.caption('Manglende kampvis historik bruger aktuelle sæsonaggregater som proxy, '
                    'hvis de findes; ellers eksplicitte priors. Ukendt skadechance ved visse '
                    f'FPL-statusser giver faktor {_decimal(config.injury_unknown_factor, 2)}. Fremtidige '

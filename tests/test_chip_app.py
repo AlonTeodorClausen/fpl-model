@@ -15,13 +15,13 @@ def test_standard_main_and_chip_workflow(monkeypatch,tmp_path):
     app=AppTest.from_file(str(ROOT/'app.py')).run(timeout=30)
     assert not app.exception
     assert not any(w.label=='Prognosemodel' for w in app.selectbox)
-    assert any('Standardprognose' in w.value for w in app.caption)
+    assert any('model v3' in w.value for w in app.caption)
     widget=next(w for w in app.selectbox if w.label=='Chip · GW5')
     widget.set_value('triple_captain').run()
     next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run(timeout=60)
     assert not app.exception
     assert app.session_state['transfer_result']['config']['chip_plan']=={5:'triple_captain'}
-    assert app.session_state['transfer_result']['forecast']['model_version']=='component_baseline_v1'
+    assert app.session_state['transfer_result']['forecast']['model_version']=='component_v3'
     assert any('Triple Captain' in d.value.to_string() for d in app.dataframe)
     next(b for b in app.button if b.label=='Gem hold').click().run()
     assert load_profile(tmp_path/'data/processed/my_team.json')['chip_inventory']['halves']['first']['wildcard']['status']=='available'
@@ -33,7 +33,7 @@ def test_analysis_still_has_model_choices(monkeypatch,tmp_path):
     next(w for w in app.radio if w.label=='Side').set_value('Analyse og eksperimenter').run(timeout=30)
     next(w for w in app.radio if w.label=='Analysevisning').set_value('Transferlaboratorium').run(timeout=30)
     assert not app.exception
-    assert next(w for w in app.selectbox if w.label=='Prognosemodel').options==['Standardmodel','Odds til angreb og forsvar · William Hill','Eksperiment · minutmodel v2.1']
+    assert next(w for w in app.selectbox if w.label=='Prognosemodel').options==['Model v3 · bruges på Mit hold','Tidligere model','Odds til angreb og forsvar · William Hill']
 
 
 def test_unsaved_chip_choice_provenance_is_stable_across_reruns(monkeypatch,tmp_path):

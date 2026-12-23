@@ -30,15 +30,15 @@ make app
 
 2. **Opdatér dit hold.** På **Mit hold**: hent holdet med dit hold-ID, kontrollér de beregnede tal, ret transfers, du har lavet siden sidste deadline, og tryk **Gem hold**.
 3. **Planlæg og sammenlign.** Vælg horisont og tryk **Sammenlign transferforslag**. Resultatet viser den anbefalede handling, den forventede gevinst mod at beholde holdet og opstillingen.
-4. **Gem før deadline.** Den sidste gemte kørsel før deadline er den, der tæller i evalueringen. Under afprøvningen af minutmodel v2.1 (GW17–20) gemmes også en kørsel med v2 i **Analyse og eksperimenter → Transferlaboratorium**.
+4. **Gem før deadline.** Den sidste gemte kørsel før deadline er den, der tæller i evalueringen. Autopiloten gemmer også en kørsel med den tidligere model, så de to kan sammenlignes.
 5. **Efterkontrollér.** Når runden er færdig og nye data er hentet: **Analyse og eksperimenter → Efter runden** sammenligner den gemte prognose med de faktiske udfald.
 
 ## Modellen kort
 
 For hver spiller og kamp estimeres spilletid (start, indhop eller ingen spilletid, og minutter), mål og assists ud fra xG/xA, holdets mål for og imod, clean sheets, bonus og øvrige hændelser. Tusindvis af scenarier giver en pointfordeling for hver spiller og for dit hold. Optimeringen finder de bedste lovlige transfers, opstilling og anfører. Siden **Model** i appen forklarer hvert trin med formler og et regneeksempel.
 
-- **Standardmodellen** (`component_baseline_v1`) bruges på **Mit hold**.
-- **Minutmodel v2.1** ændrer kun spilletiden og afprøves på GW17–20. Se [specifikation og udviklingskontrol](notes/minutes_v2.md).
+- **Model v3** (`component_v3`) giver rådene på **Mit hold** og i autopiloten. Den har lært spilletid af tidligere sæsoner og måler holdstyrke på xG. Se [hvad den gør, og hvordan den er testet](notes/model_v3.md).
+- **Den tidligere model** (`component_baseline_v1`) gemmes hver runde som sammenligning.
 - **Odds til angreb og forsvar** kan vælges i Transferlaboratoriet, hvis der er hentet odds.
 - Alle andre forsøg er pensioneret. Se [status for alle modelforsøg](notes/experiments.md).
 
@@ -50,7 +50,7 @@ Hvordan prognoser og nye modeller vurderes, er fastlagt på forhånd i [evalueri
 - Spilletid er uafhængig mellem spillere. Modellen kender ikke en sammenhængende startellever.
 - Skadesstatus er FPL's officielle chance for næste runde. Senere runder er scenarier, ikke prognoser for raskmelding.
 - Bank, gratis transfers og salgspriser beregnes fra offentlig historik og kontrolleres mod FPL's tal. Stemmer de ikke, bruges listepriser som markerede estimater.
-- Transferforslagene er ikke påviseligt bedre end at følge spillernes pointgennemsnit, og den viste gevinst er for høj: omkring 60 % blev til virkelighed i [testen på tre hele sæsoner](notes/season_backtest.md).
+- Transferforslagene er ikke påviseligt bedre end at følge spillernes pointgennemsnit, og den viste gevinst er for høj: omkring 55 % blev til virkelighed i [testen af v3](notes/model_v3.md).
 - Bonus er en tilnærmelse, ikke en fuld BPS-beregning.
 - Optimeringen maksimerer forventede point. Den tager ikke højde for rang, ejerskab eller risikovilje.
 

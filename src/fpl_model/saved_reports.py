@@ -1,8 +1,8 @@
 """Summaries of saved transfer reports, without loading them into the UI.
 
-Mit hold must only show and count runs made with the standard model; the
-transfer lab shows every model, labelled. This module is the one place that
-reads a saved report's model, first gameweek and deadline.
+ADVICE_MODEL gives the advice on Mit hold. STANDARD_MODEL is the earlier model,
+still saved every round as the reference in the evaluation protocol. Mit hold
+lists only these two, labelled; the transfer lab shows every model.
 """
 import json
 from pathlib import Path
@@ -10,11 +10,16 @@ from pathlib import Path
 from fpl_model.forecast_review import STANDARD_MODEL, model_family
 
 MODEL_LABELS = {
-    STANDARD_MODEL: 'Standardmodel',
+    STANDARD_MODEL: 'Tidligere model',
     'component_minutes_v2': 'Minutmodel v2 (første udgave)',
     'component_minutes_v2_1': 'Minutmodel v2.1',
+    'component_v3': 'Model v3',
     'component_attacking_odds_v1': 'Odds til angreb og forsvar',
 }
+ADVICE_MODEL = 'component_v3'
+# Share of the promised transfer gain over four rounds that came true in the 2025-26
+# season test (notes/model_v3.md, notes/season_backtest.md).
+GAIN_KEPT = {ADVICE_MODEL: .55, STANDARD_MODEL: .65}
 
 
 def model_label(family):
@@ -38,20 +43,20 @@ def report_summary(path):
                 created_at=report.get('created_at'))
 
 
-def saved_reports(root, *, standard_only=False):
-    """Newest first. standard_only keeps only standard-model runs (Mit hold)."""
+def saved_reports(root, *, models=None):
+    """Newest first, optionally only some models."""
     rows = []
     for path in sorted((Path(root)/'artifacts/transfers').glob('*/report.json'), reverse=True):
         if path.parent.name.startswith('.'):
             continue
         summary = report_summary(path)
-        if summary is None or (standard_only and summary['model'] != STANDARD_MODEL):
+        if summary is None or (models is not None and summary['model'] not in models):
             continue
         rows.append(summary)
     return rows
 
 
-def latest_for_deadline(reports, event, deadline_at, model=STANDARD_MODEL):
+def latest_for_deadline(reports, event, deadline_at, model=ADVICE_MODEL):
     """The run that counts for a GW so far: the model's last one before the deadline."""
     rows = [r for r in reports if r['model'] == model and r['event'] == event
             and _before(r['created_at'], deadline_at)]
@@ -66,21 +71,19 @@ def same_team(report, profile):
     return bool(profile) and key(report.get('profile') or {}) == key(profile)
 
 
-# Prospective assessment rounds for minutes model v2 (notes/evaluation_protocol.md).
-V2_MODEL = 'component_minutes_v2_1'
-V2_ASSESSMENT_EVENTS = (17, 18, 19, 20)
-V2_WINDOW = f'GW{V2_ASSESSMENT_EVENTS[0]}–{V2_ASSESSMENT_EVENTS[-1]}'
+# Prospective assessment rounds for the candidate model (notes/evaluation_protocol.md).
+ASSESSMENT_EVENTS = (17, 18, 19, 20)
 
 
 def reviewed_events(root):
-    """GWs with a saved post-round review of a standard-model forecast."""
+    """GWs with a saved post-round review of a forecast that gave the advice."""
     done = set()
     for path in (Path(root)/'artifacts/forecast_reviews').glob('*/report.json'):
         try:
             review = json.loads(path.read_text())
         except (OSError, ValueError):
             continue
-        if (model_family(review.get('model_version')) or STANDARD_MODEL) != STANDARD_MODEL:
+        if (model_family(review.get('model_version')) or STANDARD_MODEL) not in (ADVICE_MODEL, STANDARD_MODEL):
             continue
         for event, result in (review.get('events') or {}).items():
             if ((result or {}).get('model') or {}).get('n'):
@@ -103,27 +106,24 @@ def week_checklist(*, event, deadline_at, last_finished_event, data_ready, data_
     def saved(model):
         return latest_for_deadline(reports, event, deadline_at, model)
 
-    standard, v2 = saved(STANDARD_MODEL), saved(V2_MODEL)
+    advice, reference = saved(ADVICE_MODEL), saved(STANDARD_MODEL)
     steps = [
         dict(title='Hent nye data', state='done' if data_ready else 'todo',
              detail=f'Hentet {data_at}' if data_ready else 'Brug «Hent seneste data» nedenfor'),
         dict(title='Opdatér dit hold', state='done' if team_ready else 'todo',
              detail=team_detail if team_ready else 'Bekræft bank, gratis transfers og spillere, og gem holdet'),
-        dict(title='Gem forslag med standardmodellen', state='done' if standard else 'todo',
-             detail=('Gemt · kør gerne igen tæt på deadline' if standard else
+        dict(title='Få ugens forslag', state='done' if advice else 'todo',
+             detail=('Gemt · kør gerne igen tæt på deadline' if advice else
                      'Den sidste kørsel før deadline tæller'),
-             created_at=standard['created_at'] if standard else None),
+             created_at=advice['created_at'] if advice else None),
     ]
-    if event in V2_ASSESSMENT_EVENTS:
-        steps.append(dict(title='Gem forsøg med minutmodel v2.1', state='done' if v2 else 'todo',
-                          detail=('Gemt' if v2 else 'Analyse og eksperimenter → Transferlaboratorium → Minutmodel v2.1'),
-                          created_at=v2['created_at'] if v2 else None))
-    else:
-        steps.append(dict(title='Gem forsøg med minutmodel v2.1', state='skip',
-                          detail=f'Ikke nødvendig i GW{event} · afprøves i {V2_WINDOW}'))
+    if event in ASSESSMENT_EVENTS:
+        steps.append(dict(title='Gem sammenligning', state='done' if reference else 'todo',
+                          detail=('Gemt' if reference else 'Autopiloten kører også den tidligere model, så vi kan se, hvem der har ret'),
+                          created_at=reference['created_at'] if reference else None))
     if last_finished_event:
         done = last_finished_event in reviewed
-        saved_before = any(r['event'] == last_finished_event and r['model'] == STANDARD_MODEL
+        saved_before = any(r['event'] == last_finished_event and r['model'] in (ADVICE_MODEL, STANDARD_MODEL)
                            and _before(r['created_at'], r['deadline_at']) for r in reports)
         steps.append(dict(title=f'Efterkontrol af GW{last_finished_event}', state='done' if done else 'todo' if saved_before else 'skip',
                           detail=('Gemt' if done else 'Hent data, og brug Analyse og eksperimenter → Efter runden'

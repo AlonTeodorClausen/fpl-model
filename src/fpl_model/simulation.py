@@ -103,6 +103,14 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
                  and (retrospective or (r.get('available_at') is not None
                                        and utc(r['available_at']) <= cutoff))]
     params = {}; explanations = {}; original_params = {}; match_audit=[]
+    strength = None; ahead = 0
+    if evolution and evolution.minutes_method=='minutes_v3':
+        from fpl_model.minutes_v3 import apply_minutes_v3
+        from fpl_model.team_strength import fit_strength, fixture_means
+        strength = fit_strength(histories,past)
+        # Rounds between the forecast's own deadline and this one; a replay names its origin.
+        origin = data.get('event') or min(e['id'] for e in data['events'] if utc(e['deadline_time'])>=cutoff)
+        ahead = event-origin
     rows_by_player = {}
     for r in histories: rows_by_player.setdefault(r['player_id'],[]).append(r)
     if evolution:
@@ -113,7 +121,7 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
         priors=(build_role_priors(pool,histories,past,config,evolution)
                 if evolution.minutes_method=='role_transitions_v2' else
                 minutes_v2_priors(pool,histories,past,config)
-                if evolution.minutes_method=='minutes_v2' else
+                if evolution.minutes_method in ('minutes_v2','minutes_v3') else
                 position_priors(pool,histories,past,config))
     for p in players:
         own=rows_by_player.get(p['id'],[])
@@ -128,7 +136,9 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
         if not coverage['usable']:
             par['fallbacks']=sorted(set(par['fallbacks']+[coverage['state']]))
         if evolution:
-            if evolution.minutes_method=='minutes_v2':
+            if evolution.minutes_method=='minutes_v3':
+                apply_minutes_v3(par,own if coverage['usable'] else [],priors[p['element_type']],ahead=ahead)
+            elif evolution.minutes_method=='minutes_v2':
                 apply_minutes_v2(par,own if coverage['usable'] else [],priors[p['element_type']])
             elif evolution.minutes_method=='role_transitions_v2':apply_role_transition(par,priors.get(p['id']))
             else:apply_role(par,own,priors[p['element_type']],evolution,config)
@@ -160,7 +170,10 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
             start_minutes=par['start_minutes'],sub_minutes=par['sub_minutes'],
             fixtures=[],point_components={key:0. for key in score_components(p['element_type'],minutes=0)})
     for f in sorted((f for f in data['fixtures'] if f.get('event')==event), key=lambda f:f['id']):
-        lambdas, context = fixture_goal_means(f,past,config,with_context=True)
+        if strength is None:
+            lambdas, context = fixture_goal_means(f,past,config,with_context=True); player_factors = None
+        else:
+            lambdas, player_factors, context = fixture_means(strength,f)
         # Same opponent goal times for every teammate. This models clean-sheet correlation.
         goal_times = {}
         for team, lam in zip((f['team_h'],f['team_a']),lambdas):
@@ -190,7 +203,8 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
             own_team_idx = 0 if p['team']==f['team_h'] else 1
             opponent = f['team_a'] if own_team_idx==0 else f['team_h']
             times = goal_times[opponent]
-            attack_factor = lambdas[own_team_idx]/((config.home_goals+config.away_goals)/2)*config.attack_scale
+            attack_factor = (lambdas[own_team_idx]/((config.home_goals+config.away_goals)/2) if player_factors is None
+                             else player_factors[own_team_idx])*config.attack_scale
             original=original_params[p['id']]
             state={}
             draw_par=dict(par,goals=original['goals'],assists=original['assists']) if (season_prior_config or assist_config) else par

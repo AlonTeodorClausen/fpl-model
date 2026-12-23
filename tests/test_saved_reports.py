@@ -15,13 +15,13 @@ def write(root, name, model, created):
     return path
 
 
-def test_standard_only_hides_experiments_and_keeps_unnamed_reports(tmp_path):
+def test_model_filter_hides_experiments_and_keeps_unnamed_reports(tmp_path):
     write(tmp_path, '20261115T172725Z_a', 'component_baseline_v1__short_doubt_scenario_v1', '2026-11-15T17:27:25Z')
     write(tmp_path, '20261115T180833Z_b', 'component_minutes_v2', '2026-11-15T18:08:33Z')
     write(tmp_path, '20261023T133449Z_c', None, '2026-10-23T13:34:49Z')
     every = saved_reports(tmp_path)
     assert [r['model'] for r in every] == ['component_minutes_v2', 'component_baseline_v1', 'component_baseline_v1']
-    standard = saved_reports(tmp_path, standard_only=True)
+    standard = saved_reports(tmp_path, models=('component_baseline_v1',))
     assert [r['path'].parent.name for r in standard] == ['20261115T172725Z_a', '20261023T133449Z_c']
     assert standard[0]['event'] == 11 and standard[0]['deadline_at'] == '2026-11-21T11:00:00Z'
     assert model_label('component_minutes_v2') == 'Minutmodel v2 (første udgave)'
@@ -41,21 +41,21 @@ def test_week_checklist_counts_last_run_before_deadline_per_model():
     row = lambda model, event, created: dict(path=Path('x'), model=model, event=event,
                                              deadline_at=None, created_at=created)
     deadline = '2026-12-26T11:00:00Z'
-    reports = [row('component_baseline_v1', 17, '2026-12-25T10:00:00Z'),
-               row('component_minutes_v2_1', 17, '2026-12-27T10:00:00Z'),  # after deadline: does not count
+    reports = [row('component_v3', 17, '2026-12-25T10:00:00Z'),
+               row('component_baseline_v1', 17, '2026-12-27T10:00:00Z'),  # after deadline: does not count
                row('component_baseline_v1', 11, '2026-11-20T10:00:00Z')]
     steps = week_checklist(event=17, deadline_at=deadline, last_finished_event=16, data_ready=True,
                            data_at='i dag', team_ready=True, team_detail='Bank £2,9m',
                            reports=reports, reviewed={10})
     states = {s['title']: s['state'] for s in steps}
     assert states == {'Hent nye data': 'done', 'Opdatér dit hold': 'done',
-                      'Gem forslag med standardmodellen': 'done',
-                      'Gem forsøg med minutmodel v2.1': 'todo', 'Efterkontrol af GW16': 'skip'}
+                      'Få ugens forslag': 'done',
+                      'Gem sammenligning': 'todo', 'Efterkontrol af GW16': 'skip'}
     gw11 = week_checklist(event=11, deadline_at='2026-11-21T11:00:00Z', last_finished_event=10,
                           data_ready=False, data_at='', team_ready=False, team_detail='',
                           reports=reports, reviewed={10})
     states = {s['title']: s['state'] for s in gw11}
-    assert states['Gem forsøg med minutmodel v2.1'] == 'skip'
+    assert 'Gem sammenligning' not in states
     assert states['Efterkontrol af GW10'] == 'done' and states['Hent nye data'] == 'todo'
 
 

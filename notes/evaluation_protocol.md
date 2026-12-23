@@ -64,9 +64,10 @@ GW11 er efterkontrolleret 23. december i `artifacts/forecast_reviews/20261223T12
 | Kandidat | Frosset | Vurderingsrunder | Status |
 |---|---|---|---|
 | `component_minutes_v2` ([specifikation](minutes_v2.md)) | 15. november 2026, commit `0e5e6e4` | ingen | Trukket tilbage 23. december, før nogen vurderingsrunde |
-| `component_minutes_v2_1` (v2 uden fraværsreglen) | 23. december 2026, før GW17-deadline | GW17–20 | Afventer |
+| `component_minutes_v2_1` (v2 uden fraværsreglen) | 23. december 2026 | ingen | Trukket tilbage samme dag, før nogen vurderingsrunde |
+| `component_v3` ([specifikation](model_v3.md)) | 23. december 2026, commit `be984b0`, før GW17-deadline | GW17–20 | Afventer |
 
-For hver vurderingsrunde gemmes både en standardprognose og en v2.1-prognose før deadline, med samme datagrundlag, seed 42 og 3.000 scenarier. Begge efterkontrolleres mod samme endelige udfald.
+For hver vurderingsrunde gemmes både en standardprognose og en v3-prognose før deadline, med samme datagrundlag, seed 42 og 3.000 scenarier. Begge efterkontrolleres mod samme endelige udfald.
 
 ## Ændringer i protokollen
 
@@ -74,3 +75,5 @@ For hver vurderingsrunde gemmes både en standardprognose og en v2.1-prognose f�
 - **23. december 2026, før GW17-deadline (26. december):** vurderingsrunderne for `component_minutes_v2` flyttes fra GW12–15 til GW17–20. Årsagen er, at der ikke blev gemt nogen prognose før deadline i GW12–16, hverken med standardmodellen eller v2. De runder indgår derfor heller ikke i logbogen eller den kumulative gevinst. Kandidaten, parametrene og acceptkriterierne er uændrede. Ændringen er skrevet, før nogen resultater for GW11–16 er efterkontrolleret.
 - **23. december 2026, før GW17-deadline:** `component_minutes_v2` trækkes tilbage og erstattes af `component_minutes_v2_1`, som er den samme model uden reglen "tilbage efter fravær". Efterkontrollen af GW11 viste, at reglen gav raske reserver alt for mange minutter. Kandidaten starter forfra på GW17–20, og acceptkriterierne er uændrede.
 - **23. december 2026, før GW17-deadline:** autopilotens faste indstillinger er horisont fire runder, `short_doubt_next_gw`, højst to transfers pr. runde og fire i alt, ingen hits og ingen chips. Bank, gratis transfers og salgspriser beregnes fra den offentlige transferhistorik; transfers foretaget efter seneste deadline antages at være nul.
+- **23. december 2026, før GW17-deadline:** `component_v3` erstatter `component_minutes_v2_1` som kandidat på GW17–20. v3 var bedre end v2.1 i 34 af 35 runder af 2025/26, en sæson den ikke er trænet på, og har ikke v2.1's overvurdering af faste spilleres minutter. Acceptkriterierne er uændrede.
+- **23. december 2026, før GW17-deadline:** brugeren har valgt, at `component_v3` giver rådene på Mit hold og i autopiloten fra GW17. Det er et valg af, hvad man følger, ikke en accept efter protokollen. `component_baseline_v1` er stadig referencen; begge gemmes hver runde på samme data, og v3 afgøres efter de samme kriterier efter GW20. Falder v3 igennem, skal valget tages op igen.

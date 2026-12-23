@@ -9,6 +9,7 @@ from fpl_model.forecast_review import (
     STANDARD_MODEL, event_readiness, read_official_context, review_forecast, reviewable_forecasts,
 )
 from fpl_model.label_contracts import utc
+from fpl_model.saved_reports import ADVICE_MODEL, MODEL_LABELS
 from fpl_model.io import SnapshotIntegrityError
 from fpl_model.prediction_evaluation import _sha
 from fpl_model.prototype_data import snapshot_paths
@@ -28,8 +29,7 @@ def metric_rows(variants,group=None):
 
 def _model_label(choice):
     model=choice.get('model')
-    if model in (None,STANDARD_MODEL):return ''
-    from fpl_model.saved_reports import MODEL_LABELS
+    if model is None:return ''
     return ' · '+MODEL_LABELS.get(model,model)
 
 
@@ -43,14 +43,13 @@ def preferred_review_index(choices,context,now):
     for i,choice in enumerate(choices):
         if utc(choice['deadline_at'])>utc(now) or not recorded_before_cutoff(choice):
             continue
-        # The protocol's "last run before deadline" is per model: a later
-        # experimental run never replaces the standard model's run by default.
-        if choice.get('format')=='daily_transfer' and choice.get('model') not in (None,STANDARD_MODEL):
+        # Only runs that gave the advice open by default, never an experiment.
+        if choice.get('format')=='daily_transfer' and choice.get('model') not in (None,STANDARD_MODEL,ADVICE_MODEL):
             continue
         if context is not None and event_readiness(context,choice['event'])['status']=='context_final_labels_still_required':
             eligible.append(i)
     if eligible:
-        return max(eligible,key=lambda i:(choices[i]['event'],utc(choices[i].get('created_at') or choices[i]['origin']),
+        return max(eligible,key=lambda i:(choices[i]['event'],choices[i].get('model')==ADVICE_MODEL,utc(choices[i].get('created_at') or choices[i]['origin']),
                                           utc(choices[i]['origin'])))
     past=[i for i,c in enumerate(choices) if utc(c['deadline_at'])<=utc(now) and recorded_before_cutoff(c)]
     return past[-1] if past else len(choices)-1

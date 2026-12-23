@@ -244,8 +244,20 @@ def test_decision_card_puts_chance_range_and_checks_before_details():
     assert 'Sælg Gvardiol, køb Gabriel' in html
     assert '56 %' in html and '−5 til +7' in html
     assert 'Bank bagefter · 0 gratis tilbage' in html and '£0,4m' in html
-    assert 'Hele horisonten' not in html
+    assert 'alle runder' not in html
+    longer = decision_card_html(dict(decision, horizon_gain=6.1), event=11, names=lambda ids: 'X')
+    assert 'Bedre end at beholde, alle runder' in longer and 'Typisk udfald, alle runder' in longer
     assert 'salgsprisen på Gvardiol' in html and 'simulationsstøj' in html
     stale = decision_card_html(decision, event=11, names=lambda ids: 'X', stale=True,
                                estimated_sale_ids=[391])
     assert 'Før du handler' not in stale
+
+
+def test_decision_card_says_how_much_of_the_gain_usually_holds():
+    from fpl_model.ui.presentation import decision_card_html
+
+    decision = dict(count=1, out=[1], **{'in': [2]}, next_gw_gain=1., horizon_gain=4., bank_after=0, hits=0,
+                    model='component_v3__short_doubt_scenario_v1')
+    assert 'cirka 55 % af den lovede gevinst' in decision_card_html(decision, event=17, names=lambda _: 'A')
+    assert 'Regn med mindre' not in decision_card_html(dict(decision, model='ukendt'), event=17, names=lambda _: 'A')
+    assert 'Regn med mindre' not in decision_card_html(dict(decision, horizon_gain=0.), event=17, names=lambda _: 'A')

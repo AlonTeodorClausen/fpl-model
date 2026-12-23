@@ -68,5 +68,5 @@ def test_analysis_page_shows_one_experiment_overview(monkeypatch,tmp_path):
     app=open_analysis()
     assert not app.exception
     table=next(t.value for t in app.table if t.value.index.name=='Forsøg')
-    assert set(table.Status)=={'Standard','Tilvalg','Afprøves','Pensioneret'}
+    assert set(table.Status)=={'Bruges','Sammenligning','Tilvalg','Pensioneret'}
     assert not any(e.label.startswith('Tre frekvenspriorer') for e in app.expander)

@@ -52,7 +52,7 @@ def forecast_job(task):
 
 
 def play_job(task):
-    folder, root, season, number = task
+    folder, root, season, number, strategies = task
     if season not in _setup:
         import pickle
         data = season_data(root, season)
@@ -67,9 +67,17 @@ def play_job(task):
     squad, bank = random_squad(view, selected, np.random.default_rng([2026, number]))
     by_model = lambda name: {e: f[name] for e, f in forecasts.items()}
     result = {'ingen transfers': play(season, squad, bank, views, by_model('v2.1'), actual, transfers=False)}
-    for name in ('form', *MODELS):
-        result[name] = play(season, squad, bank, views, by_model(name), actual)
+    for name, (model, saved) in strategies.items():
+        result[name] = play(season, squad, bank, views, by_model(model), actual, saved_value=saved)
     return dict(season=season, squad=number, **result)
+
+
+def interval(runs, a, b, seasons, draws=10000, block=4):
+    """95% interval for the season difference, resampling blocks of rounds shared by all squads."""
+    weekly = np.array([np.mean([np.array(r[a]['weeks'])-np.array(r[b]['weeks']) for r in runs if r['season'] == s], axis=0) for s in seasons])
+    sums = np.array([w[k:k+block].sum() for w in weekly for k in range(0, len(w), block)])
+    totals = np.random.default_rng(1).choice(sums, (draws, len(sums))).sum(axis=1)/len(seasons)
+    return np.quantile(totals, .025), np.quantile(totals, .975)
 
 
 def main(argv=None):
@@ -80,33 +88,41 @@ def main(argv=None):
     parser.add_argument('--draws', type=int, default=500)
     parser.add_argument('--workers', type=int, default=max(1, (os.cpu_count() or 2)-3))
     parser.add_argument('--forecasts', type=Path, help='Reuse the forecasts saved in an earlier run folder')
+    parser.add_argument('--seasons', nargs='+', default=list(SEASONS), choices=SEASONS)
+    parser.add_argument('--strategies', nargs='+', default=['form', 'v2.1', 'v3', 'v3:2'],
+                        help='Model, or model:points a saved transfer is worth')
+    parser.add_argument('--compare', nargs='+', default=['v3', 'form'], help='First strategy against the others')
     args = parser.parse_args(argv)
+    seasons = args.seasons
+    strategies = {s: (s.partition(':')[0], float(s.partition(':')[2] or 0)) for s in args.strategies}
     import pickle
     folder = args.output/datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     folder.mkdir(parents=True)
     with ProcessPoolExecutor(args.workers) as pool:
         source = args.forecasts or folder
         if not args.forecasts:
-            tasks = [(args.history, s, e, args.draws) for s in SEASONS for e in range(FIRST_EVENT, LAST_EVENT+1)]
-            views, forecasts = {s: {} for s in SEASONS}, {s: {} for s in SEASONS}
+            tasks = [(args.history, s, e, args.draws) for s in seasons for e in range(FIRST_EVENT, LAST_EVENT+1)]
+            views, forecasts = {s: {} for s in seasons}, {s: {} for s in seasons}
             for season, event, view, out in pool.map(forecast_job, tasks):
                 views[season][event] = {k: view[k] for k in ('players', 'usable', 'event')}
                 forecasts[season][event] = out
-            for s in SEASONS:
+            for s in seasons:
                 (folder/f'{s}.pkl').write_bytes(pickle.dumps((views[s], forecasts[s])))
         print('prognoser klar', flush=True)
-        runs = list(pool.map(play_job, [(source, args.history, s, n) for n in range(args.squads) for s in SEASONS]))
+        runs = list(pool.map(play_job, [(source, args.history, s, n, strategies) for n in range(args.squads) for s in seasons]))
     (folder/'runs.json').write_text(json.dumps(runs))
     names = [k for k in runs[0] if k not in ('season', 'squad')]
-    print(f"{'point GW5-38':16}"+''.join(f'{s:>10}' for s in SEASONS)+f"{'snit':>10}{'transfers':>11}")
+    print(f"{'point GW5-38':16}"+''.join(f'{s:>10}' for s in seasons)+f"{'snit':>10}{'transfers':>11}")
     for name in names:
-        per = [np.mean([r[name]['total'] for r in runs if r['season'] == s]) for s in SEASONS]
+        per = [np.mean([r[name]['total'] for r in runs if r['season'] == s]) for s in seasons]
         count = np.mean([sum(m['count'] for m in r[name]['moves']) for r in runs])
         print(f'{name:16}'+''.join(f'{v:10.0f}' for v in per)+f'{np.mean(per):10.0f}{count:11.1f}')
-    for a, b in (('v2.1', 'form'), ('v2.1', 'v1'), ('v2.1', 'ingen transfers')):
-        d = [[r[a]['total']-r[b]['total'] for r in runs if r['season'] == s] for s in SEASONS]
-        print(f'{a} minus {b}:', ' '.join(f'{np.mean(x):+.0f}' for x in d), f'| snit {np.mean(d):+.0f}, bedre i {sum(v > 0 for x in d for v in x)} af {len(runs)}')
-    for name in ('form', *MODELS):
+    for b in args.compare[1:]:
+        a = args.compare[0]
+        d = [[r[a]['total']-r[b]['total'] for r in runs if r['season'] == s] for s in seasons]
+        low, high = interval(runs, a, b, seasons)
+        print(f'{a} minus {b}:', ' '.join(f'{np.mean(x):+.0f}' for x in d), f'| snit {np.mean(d):+.0f} (95 % {low:+.0f} til {high:+.0f}), bedre i {sum(v > 0 for x in d for v in x)} af {len(runs)}')
+    for name in strategies:
         moves = [m for r in runs for m in r[name]['moves'] if m['event'] <= LAST_EVENT-HORIZON+1 and not m['gone']]
         print(f'{name}: forventet mod faktisk pr. beslutning over {HORIZON} runder ({len(moves)})')
         for low, high in ((-99, 2), (2, 4), (4, 6), (6, 10), (10, 99)):

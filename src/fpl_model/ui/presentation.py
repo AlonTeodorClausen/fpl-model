@@ -6,7 +6,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 import streamlit as st
 
+from fpl_model.forecast_review import model_family
 from fpl_model.label_contracts import utc
+from fpl_model.saved_reports import GAIN_KEPT
 
 
 _MONTHS = ('januar', 'februar', 'marts', 'april', 'maj', 'juni',
@@ -237,12 +239,14 @@ def decision_card_html(decision, *, event, names, stale=False, chip=None, data_a
         action = 'Ingen transfers før den næste deadline.'
     kicker = 'GEMT FORSLAG' if stale else 'DATA SKAL KONTROLLERES' if data_attention else 'UGENS FORSLAG'
     stats = [('Gevinst næste GW', f'{da(decision["next_gw_gain"], 1, sign=True)} point')]
-    if abs(decision['horizon_gain'] - decision['next_gw_gain']) > 1e-9:
-        stats.append(('Hele horisonten', f'{da(decision["horizon_gain"], 1, sign=True)} point'))
+    # Chance and range cover the whole plan, so they are labelled as such when it is longer.
+    several = abs(decision['horizon_gain'] - decision['next_gw_gain']) > 1e-9
+    if several:
+        stats.append(('Gevinst, alle runder', f'{da(decision["horizon_gain"], 1, sign=True)} point'))
     if decision.get('p_beat') is not None and decision['count']:
-        stats.append(('Bedre end at beholde', f'{decision["p_beat"]:.0%}'.replace('%', ' %')))
+        stats.append(('Bedre end at beholde' + (', alle runder' if several else ''), f'{decision["p_beat"]:.0%}'.replace('%', ' %')))
     if decision.get('gain_p10') is not None and decision['count']:
-        stats.append(('Typisk udfald', f'{da(decision["gain_p10"], 0, sign=True)} til {da(decision["gain_p90"], 0, sign=True)}'))
+        stats.append(('Typisk udfald' + (', alle runder' if several else ''), f'{da(decision["gain_p10"], 0, sign=True)} til {da(decision["gain_p90"], 0, sign=True)}'))
     bank_label = 'Bank bagefter'
     if decision.get('free_transfers_left') is not None:
         bank_label += f' · {decision["free_transfers_left"]} gratis tilbage'
@@ -259,6 +263,9 @@ def decision_card_html(decision, *, event, names, stale=False, chip=None, data_a
         checks.append('gevinsten er lille, så den kan være simulationsstøj; kør igen tæt på deadline')
     check_html = (f'<p class="lab-decision-check"><strong>Før du handler:</strong> {"; ".join(checks)}.</p>'
                   if checks and not stale and not data_attention else '')
+    kept = GAIN_KEPT.get(model_family(decision.get('model')))
+    kept_note = (f' Regn med mindre: i testen på en hel sæson holdt cirka {kept:.0%} af den lovede gevinst.'.replace('%', ' %')
+                 if kept and decision['horizon_gain'] > .05 else '')
     stale_note = (' Indstillinger eller hold er ændret. Genberegn før du handler.' if stale else '')
     data_note = (' Opdatér data og genberegn, før du følger forslaget.' if data_attention else '')
     css = 'lab-decision lab-decision-stale' if stale or data_attention else 'lab-decision'
@@ -267,7 +274,7 @@ def decision_card_html(decision, *, event, names, stale=False, chip=None, data_a
             f'<h2>{heading}</h2><p class="lab-decision-action">{action}</p>'
             f'<div class="lab-decision-stats">{stat_html}</div>{check_html}'
             f'<p class="lab-decision-foot">Simulerede holdpoint sammenlignet med dit uændrede hold under de samme prognoser.'
-            f'{stale_note}{data_note}</p></section>')
+            f'{kept_note}{stale_note}{data_note}</p></section>')
 
 
 def week_checklist_html(steps, *, deadline_text=None):
