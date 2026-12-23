@@ -71,7 +71,7 @@ def test_guest_ui_blocks_repeated_import_before_a_second_network_capture(monkeyp
     monkeypatch.setattr(limits, 'GUEST_GATE', gate_at(now))
     calls = []
 
-    def capture(value, _root):
+    def capture(value, _root,**_):
         calls.append(value)
         raise ValueError('FPL unavailable')
 

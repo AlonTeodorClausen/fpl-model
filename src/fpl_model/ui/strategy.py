@@ -3,60 +3,67 @@ import json
 import pandas as pd
 import streamlit as st
 from fpl_model.chips import LABELS
-from fpl_model.ui.presentation import (friendly_time, show_lineup,
+from fpl_model.ui.presentation import (da, friendly_time, show_lineup,
                                         summary_metrics, week_plan_html)
 from fpl_model.ui.decision_summary import sequence_decision, decision_evidence
 
 
 def show_decision_evidence(report, plan):
-    """Explain a fixed transfer plan using its stored evaluation draws."""
+    """Explain a fixed transfer plan in plain words; technical numbers go in an expander."""
     st.subheader('Hvorfor dette forslag?')
-    st.caption('Samme evalueringsscenarier for forslaget og behold-holdet. '
-               'Gevinsten omfatter opstilling, bænkregler, anfører/vice og pointfradrag.')
     paired=plan.get('paired_horizon')
     is_hold=plan.get('plan_id')=='hold' or plan.get('count')==0 and not plan.get('steps')
     if paired and is_hold:
-        st.write('Behold-holdet er reference: forskellen er 0 point i alle scenarier.')
+        st.write('Dette er dit uændrede hold. Alle andre forslag måles mod det.')
     elif paired:
-        st.write(f"I {paired['p_beat_hold']:.0%} af modellens scenarier slår forslaget behold-holdet "
-                 f"over horisonten; simuleret forskel P10–P90: "
-                 f"{paired['gain_p10']:+.1f} til {paired['gain_p90']:+.1f} point.")
-        st.caption('Andelen er betinget af modellen og de valgte input; den er ikke en kalibreret chance '
-                   'for at slå en anden FPL-manager. Små gevinster kan være simulationsstøj.')
-    else:
-        st.caption('Ældre rapport uden gemte parrede scenarieforskelle: spredning og andel vindende scenarier vises ikke.')
-    st.caption(f"Planlægningsmålværdi {plan['objective']:.2f} point · simulerede nettopoint "
-               f"{plan['total_points']:.2f}. Solver-gap gælder kun kandidatsøgningen, "
-               'ikke et globalt optimum inklusive autosubs og transfersekvenser.')
+        st.write(f"Forslaget er bedre end at beholde holdet i **{paired['p_beat_hold']:.0%}** af modellens scenarier. "
+                 f"Typisk udfald (8 ud af 10 scenarier): **{da(paired['gain_p10'],0,sign=True)} til "
+                 f"{da(paired['gain_p90'],0,sign=True)} point**.".replace('%',' %'))
     evidence=decision_evidence(report,plan)
-    if evidence['available']:
+    if evidence['available'] and not is_hold:
+        labels={'ind':'ind i holdet','ud':'ud af holdet','opstilling/anfører':'ændret opstilling eller anfører'}
         positives=[row for row in evidence['drivers'] if row['change']>0][:2]
         negatives=[row for row in reversed(evidence['drivers']) if row['change']<0][:2]
         drivers=positives+negatives
         if drivers:
-            st.dataframe(pd.DataFrame([dict(Spiller=row['name'],Årsag=row['kind'],
-                **{'Ændret holdbidrag':round(row['change'],2)}) for row in drivers]),hide_index=True)
-            st.caption('Holdbidrag er simulerede point i den faste XI/bænkerækkefølge, inkl. autosub/Bench Boost og '
-                       'anfører/vice. Tallene er en afstemning mellem to hele planer, ikke isolerede '
-                       'én-til-én-effekter af hver transfer.')
-        breakdown=evidence['horizon']
-        st.caption(f"Afstemt ændring over horisonten: XI {breakdown['xi_delta']:+.2f} · "
-                   f"bænk (autosubs/Bench Boost) {breakdown['bench_delta']:+.2f} · "
-                   f"anfører/vice {breakdown['captain_delta']:+.2f} · "
-                   f"ekstra hits −{breakdown['hits_delta']:.0f} = {breakdown['gain']:+.2f} point mod behold.")
-    else:
-        st.caption('Ældre rapport uden spillerbidrag: årsager på holdniveau kan ikke afstemmes uden nye scenarier.')
-    if paired:
-        hold=next((p for p in report['packages'] if p.get('plan_id')=='hold' or
-                   p.get('count')==0 and not p.get('steps')),None)
-        baseline={int(row['event']):row for row in hold['per_gw']} if hold else {}
-        st.dataframe(pd.DataFrame([dict(GW=row['event'],**{
-            'Behold, nettopoint':round(baseline[int(row['event'])]['mean'],2),
-            'Forslag, nettopoint':round(row['mean'],2),
-            'Ændring':round(row['gain'],2),
-            'P10 ændring':round(row['gain_p10'],2),
-            'P90 ændring':round(row['gain_p90'],2),
-            'Andel bedre':round(row['p_beat_hold'],3)}) for row in plan['per_gw']]),hide_index=True)
+            lines=[f"- {row['name']} {labels.get(row['kind'],row['kind'])}: **{da(row['change'],1,sign=True)}**" for row in drivers]
+            rest=evidence['horizon']['gain']-sum(row['change'] for row in drivers)
+            if abs(rest)>=.05:lines.append(f"- Øvrige spillere og bænken: **{da(rest,1,sign=True)}**")
+            lines.append(f"- **I alt: {da(evidence['horizon']['gain'],1,sign=True)} point mod at beholde**")
+            st.markdown('\n'.join(lines))
+    if not is_hold:
+        st.caption('Chancen er betinget af modellen og dens input. Den er ikke en kalibreret sandsynlighed, '
+                   'og små gevinster kan være simulationsstøj.')
+    with st.expander('Tekniske detaljer'):
+        summary_metrics([
+            ('Simulerede point',f"{plan['total_points']:.2f}",'Hele horisonten · netto'),
+            ('Gevinst mod behold',f"{plan['total_gain']:+.2f}",'Samme prognoser · netto'),
+            ('Optimizerens målværdi',f"{plan['objective']:.2f}",'Planlægningsscenarier · netto')])
+        st.caption('Samme evalueringsscenarier for forslaget og behold-holdet. Gevinsten omfatter opstilling, '
+                   'bænkregler, anfører/vice og pointfradrag. Forslaget vælges på separate planlægningsscenarier. '
+                   'Solver-gap gælder kun kandidatsøgningen, ikke et globalt optimum inklusive autosubs og transfersekvenser.')
+        if not paired:
+            st.caption('Ældre rapport uden gemte parrede scenarieforskelle: spredning og andel vindende scenarier vises ikke.')
+        if evidence['available']:
+            breakdown=evidence['horizon']
+            st.caption(f"Afstemt ændring over horisonten: XI {breakdown['xi_delta']:+.2f} · "
+                       f"bænk (autosubs/Bench Boost) {breakdown['bench_delta']:+.2f} · "
+                       f"anfører/vice {breakdown['captain_delta']:+.2f} · "
+                       f"ekstra hits −{breakdown['hits_delta']:.0f} = {breakdown['gain']:+.2f} point mod behold. "
+                       'Spillerbidrag er en afstemning mellem to hele planer, ikke isolerede effekter af hver transfer.')
+        else:
+            st.caption('Ældre rapport uden spillerbidrag: årsager på holdniveau kan ikke afstemmes uden nye scenarier.')
+        if paired:
+            hold=next((p for p in report['packages'] if p.get('plan_id')=='hold' or
+                       p.get('count')==0 and not p.get('steps')),None)
+            baseline={int(row['event']):row for row in hold['per_gw']} if hold else {}
+            st.dataframe(pd.DataFrame([dict(GW=row['event'],**{
+                'Behold, nettopoint':round(baseline[int(row['event'])]['mean'],2),
+                'Forslag, nettopoint':round(row['mean'],2),
+                'Ændring':round(row['gain'],2),
+                'P10 ændring':round(row['gain_p10'],2),
+                'P90 ændring':round(row['gain_p90'],2),
+                'Andel bedre':round(row['p_beat_hold'],3)}) for row in plan['per_gw']]),hide_index=True)
     sensitivity=report.get('sensitivity')
     if sensitivity:
         fixed=next((p for p in sensitivity['fixed_plans'] if p['plan_id']==plan.get('plan_id')),None)
@@ -143,31 +150,32 @@ def show_sequence_report(report, *, compact=False, media_by_id=None):
             'Hypotetisk reference':p.get('hypothetical',False),'Forskel til bedste uden chips':round(p.get('gain_vs_best_no_chip',0),3),'Gevinst næste GW':round(p['next_gw_gain'],3),'Gevinst horisont':round(p['total_gain'],3),
             'Simulerede point, netto':round(p['total_points'],3),'Målværdi, netto':round(p['objective'],3),
             'Kandidatsøgning':p['solver']['status'],'Kandidat-gap %':round(100*p['solver']['gap'],3)}))
-    with st.expander('Sammenlign alle strategier · point, transfers og solver'):
-        st.dataframe(pd.DataFrame(rows),hide_index=True)
     best=next((p for p in report['packages'] if p['plan_id']==report['recommendation']['plan_id']),None)
-    if best:
-        st.write(f"Valgt plan: **{best['label']}**")
-    for fail in report['unavailable_packages']:st.caption(f"{fail['first_count']} transfers nu: {fail['reason']}")
     report_id=(report.get('created_at'),f.get('cache_key'),tuple(p['plan_id'] for p in report['packages']))
     if st.session_state.get('sequence_detail_report')!=report_id:
         st.session_state['sequence_detail_report']=report_id
         st.session_state['sequence_detail']=next((i for i,p in enumerate(report['packages']) if p is best),0)
-    ix=st.selectbox('Strategi – se ugeplan',range(len(rows)),format_func=lambda i:rows[i]['Strategi'],key='sequence_detail')
+    # The chosen plan is shown first; the strategy picker sits below it but must run first.
+    plan_area=st.container()
+    with st.expander('Andre strategier · sammenlign og vælg'):
+        st.dataframe(pd.DataFrame(rows),hide_index=True)
+        if best:
+            st.write(f"Anbefalet plan: **{best['label']}**")
+        for fail in report['unavailable_packages']:st.caption(f"{fail['first_count']} transfers nu: {fail['reason']}")
+        ix=st.selectbox('Vis strategi',range(len(rows)),format_func=lambda i:rows[i]['Strategi'],key='sequence_detail')
     plan=report['packages'][ix]
-    show_decision_evidence(report,plan)
-    summary_metrics([
-        ('Simulerede point',f"{plan['total_points']:.2f}",'Hele horisonten · netto'),
-        ('Gevinst mod behold',f"{plan['total_gain']:+.2f}",'Samme prognoser · netto'),
-        ('Optimizerens målværdi',f"{plan['objective']:.2f}",'Planlægningsscenarier · netto')])
-    if plan.get('hypothetical'):st.warning('Hypotetisk reference: en chip er allerede aktiv på FPL; denne plan uden chip kan ikke vælges.')
-    if report['config'].get('chip_plan'):
-        st.caption('Chipforskelle er prognoser på den valgte korte horisont, ikke en automatisk optimal chipkalender frem til GW19.')
-    st.html(week_plan_html(plan['steps'], names, LABELS))
-    for step in plan['steps']:
-        if step.get('chip')=='free_hit':
-            st.info(f"Free Hit GW{step['event']}: dette hold er midlertidigt. Permanent trup efter runden: {names(step['permanent_squad_after'])}. Bank: £{step['permanent_bank_after']/10:.1f}m.")
-    _show_lineups(report,plan,media_by_id=media_by_id)
+    with plan_area:
+        if best is not None and plan is not best:
+            st.info(f"Viser en anden strategi end den anbefalede: **{plan['label']}**.")
+        if plan.get('hypothetical'):st.warning('Hypotetisk reference: en chip er allerede aktiv på FPL; denne plan uden chip kan ikke vælges.')
+        if report['config'].get('chip_plan'):
+            st.caption('Chipforskelle er prognoser på den valgte korte horisont, ikke en automatisk optimal chipkalender frem til GW19.')
+        st.html(week_plan_html(plan['steps'], names, LABELS))
+        for step in plan['steps']:
+            if step.get('chip')=='free_hit':
+                st.info(f"Free Hit GW{step['event']}: dette hold er midlertidigt. Permanent trup efter runden: {names(step['permanent_squad_after'])}. Bank: £{step['permanent_bank_after']/10:.1f}m.")
+        _show_lineups(report,plan,media_by_id=media_by_id)
+        show_decision_evidence(report,plan)
     with st.expander('Alle tal for ugeplan og point'):
         st.dataframe(pd.DataFrame([dict(GW=s['event'],Ud=names(s['out']),Ind=names(s['in']),**{
             'Chip':LABELS.get(s.get('chip'),'Ingen'),'Transfers':s['count'],'Almindelige':s.get('ordinary_count',s['count']),'Omlægning':s.get('relocation_count',0),'Bank £m':s['bank_after']/10,'Permanent bank £m':s.get('permanent_bank_after',s['bank_after'])/10,'Salg £m':s['sale_proceeds']/10,

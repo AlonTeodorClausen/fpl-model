@@ -222,7 +222,7 @@ def test_experimental_odds_model_shows_fallback_coverage_before_planning(monkeyp
     next(r for r in app.radio if r.label=='Side').set_value('Analyse og eksperimenter').run(timeout=30)
     next(r for r in app.radio if r.label=='Analysevisning').set_value('Transferlaboratorium').run(timeout=30)
     next(w for w in app.selectbox if w.label=='Prognosemodel').set_value(
-        'Defensiv oddsvariant · William Hill').run(timeout=30)
+        'Odds til angreb og forsvar · William Hill').run(timeout=30)
     assert not app.exception
     assert any('Odds-dækning GW5' in x.value and '0/' in x.value for x in app.caption)
     assert any('baseline-fallback' in x.value for x in app.warning)
@@ -626,3 +626,18 @@ def test_new_local_price_preserves_unsaved_bank_squad_and_chips(monkeypatch,tmp_
     assert next(w for w in app.number_input if w.key=='owned_sale_1').value==3.9
     assert next(s for s in app.selectbox if s.key=='owned_chip_first_wildcard').value=='available'
     assert saved.read_bytes()==original_bytes
+
+
+def test_mit_hold_opens_the_saved_suggestion_for_the_coming_round(monkeypatch,tmp_path):
+    from fpl_model.my_team import save_profile
+    from test_my_team import profile
+    setup(monkeypatch,tmp_path);save_profile(profile(),tmp_path/'data/processed/my_team.json')
+    script=str(Path(__file__).resolve().parents[1]/'app.py')
+    app=AppTest.from_file(script).run(timeout=30)
+    assert 'transfer_result' not in app.session_state
+    next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run(timeout=60)
+    created=app.session_state['transfer_result']['created_at']
+    fresh=AppTest.from_file(script).run(timeout=30)
+    assert not fresh.exception
+    assert fresh.session_state['transfer_result']['created_at']==created
+    assert not any('Viser en gemt beregning' in w.value for w in fresh.warning)

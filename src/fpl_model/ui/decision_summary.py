@@ -58,9 +58,13 @@ def sequence_decision(report):
     if chosen is None or hold is None or not chosen['steps'] or not chosen['per_gw']:
         raise ValueError('Incomplete strategy comparison')
     first = chosen['steps'][0]
+    paired = chosen.get('paired_horizon') or {}
     return dict(plan_id=chosen['plan_id'], label=chosen['label'], event=first['event'],
                 count=first['count'], out=first['out'], **{'in': first['in']},
                 bank_after=first['bank_after'], hits=chosen['hits'],
+                free_transfers_left=first.get('remaining'),
+                p_beat=paired.get('p_beat_hold'), gain_p10=paired.get('gain_p10'),
+                gain_p90=paired.get('gain_p90'),
                 next_gw_gain=chosen['next_gw_gain'], horizon_gain=chosen['total_gain'],
                 hold_points=hold['total_points'], plan_points=chosen['total_points'],
                 objective=chosen['objective'], hypothetical=chosen.get('hypothetical', False))

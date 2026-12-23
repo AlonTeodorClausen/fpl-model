@@ -88,6 +88,7 @@ div[data-baseweb="select"] > div, [data-testid="stNumberInput"] input,
 .lab-decision-stats > div { display: flex; flex-direction: column; gap: .2rem; }
 .lab-decision-stats small { color: var(--muted); font-size: .79rem; }
 .lab-decision-stats strong { color: var(--ink); font-size: 1.45rem; letter-spacing: -.035em; }
+.lab-decision-check { background: #fff8ec; border: 1px solid #e6d29a; border-radius: 12px; color: #5c3d1d; font-size: .9rem; line-height: 1.5; margin: 1.1rem 0 0; padding: .7rem .9rem; }
 .lab-decision-foot { color: var(--muted); font-size: .8rem; margin: 1.15rem 0 0; }
 .lab-decision-empty { background: #eaf1e8; border-top-color: #9bc9a8; box-shadow: none; }
 .lab-decision-empty p { color: #5a7060; margin-bottom: 0; }
@@ -197,3 +198,19 @@ div[data-baseweb="select"] > div, [data-testid="stNumberInput"] input,
   .lab-metric-value { font-size: 1.32rem; }
   .lab-moves { grid-template-columns: 1fr; gap: .5rem; }
 }
+
+/* Weekly checklist beside the decision card on Mit hold */
+.lab-checklist { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.2rem 1.3rem; }
+.lab-checklist ul { list-style: none; margin: .4rem 0 0; padding: 0; }
+.lab-checklist li { display: flex; gap: .75rem; padding: .7rem 0; border-top: 1px solid #edf1eb; }
+.lab-checklist li:first-child { border-top: 0; }
+.lab-checklist li > div { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.lab-checklist strong { color: var(--ink); font-size: .95rem; }
+.lab-checklist small { color: #4f6357; font-size: .82rem; line-height: 1.4; }
+.lab-check-done strong, .lab-check-skip strong { color: #4f6357; }
+.lab-check-dot { flex: 0 0 1.35rem; width: 1.35rem; height: 1.35rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .8rem; font-weight: 800; margin-top: .05rem; box-sizing: border-box; }
+.lab-check-done .lab-check-dot { background: var(--accent); color: #ffffff; }
+.lab-check-todo .lab-check-dot { border: 2px solid #9fb3a6; }
+.lab-check-skip .lab-check-dot { background: #edf1eb; color: #4f6357; }
+.lab-check-deadline { color: var(--ink); font-weight: 700; margin: .3rem 0 0; }
+.lab-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

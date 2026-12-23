@@ -25,12 +25,13 @@ from fpl_model.ui.strategy import (availability_controls, scenario_records,
 from fpl_model.ui.team_import import render_import
 from fpl_model.ui.guest_state import guest_mode, guest_root, parse_guest_profile_bytes
 from fpl_model.ui.guest_limits import GuestLimitError,claim_guest_job
+from fpl_model.ui.editor_keys import editor_key
 from fpl_model.ui.player_detail import (selected_owned_id, comparison_rows, point_distribution,
                                         bundle_for_report)
 from fpl_model.ui.decision_summary import immediate_decision, sequence_decision, alternative_previews
 from fpl_model.ui.presentation import (friendly_time, team_html, saved_comparison_option,
                                         show_lineup, snapshot_option, transfer_card, summary_metrics,
-                                        decision_overview_html, readiness_message, next_step_card_html,
+                                        decision_overview_html, readiness_message, next_step_card_html, week_checklist_html,
                                         official_media, quarantine_reason_label)
 
 LOCAL_ROOT = ROOT
@@ -98,14 +99,14 @@ def _capture_time(path):
 
 def _reset_editor(profile):
     for key in list(st.session_state):
-        if key.startswith('owned_'):
+        if key.startswith(('owned_','lab_owned_')):
             del st.session_state[key]
     st.session_state.pop('sale_adjusted_ids',None)
     st.session_state['team_draft'] = profile
 
 
 def _clear_sale(slot):
-    st.session_state[f'owned_sale_{slot}'] = None
+    st.session_state[editor_key(f'owned_sale_{slot}')] = None
 
 
 def _example(players, season):
@@ -272,15 +273,36 @@ def show_report(report, *, compact=False, media_by_id=None):
                        file_name='transferforslag.json',mime='application/json')
 
 
+@st.cache_data(show_spinner=False)
+def _saved_reports_cached(root, standard_only, fingerprint):
+    from fpl_model.saved_reports import saved_reports
+    return saved_reports(root, standard_only=standard_only)
+
+
 def _saved_report_picker(root, state_prefix):
-    """Saved reports stay readable even when fresh inputs have no valid deadline."""
+    """Saved reports stay readable even when fresh inputs have no valid deadline.
+
+    Mit hold lists only standard-model runs, so an experiment can never be
+    mistaken for the week's suggestion; the lab lists every model, labelled.
+    """
+    from fpl_model.saved_reports import model_label
+    standard_only=state_prefix==''
     with st.expander('Åbn tidligere transferforslag'):
-        saved=sorted((root/'artifacts/transfers').glob('*/report.json'),reverse=True)
+        files=list((root/'artifacts/transfers').glob('*/report.json'))
+        fingerprint=tuple(sorted((str(p),p.stat().st_mtime_ns) for p in files))
+        saved=_saved_reports_cached(str(root),standard_only,fingerprint)
         if not saved:
             st.caption('Ingen gemte transferforslag endnu.')
             return
-        path=st.selectbox('Gemt sammenligning',saved,
-                          format_func=lambda p:f'{saved.index(p)+1}. {saved_comparison_option(p)}')
+        if standard_only:
+            st.caption('Kun forslag med standardmodellen. Forsøg findes i Transferlaboratoriet.')
+        def option(i):
+            row=saved[i]
+            parts=[f"{i+1}. "+(f"GW{row['event']} · " if row['event'] else '')+saved_comparison_option(row['path'])]
+            if not standard_only:parts.append(model_label(row['model']))
+            return ' · '.join(parts)
+        index=st.selectbox('Gemt sammenligning',range(len(saved)),format_func=option)
+        path=saved[index]['path']
         if st.button('Åbn gemt sammenligning'):
             try:
                 st.session_state.update({state_prefix+'transfer_result':json.loads(path.read_text()),
@@ -290,8 +312,57 @@ def _saved_report_picker(root, state_prefix):
                 st.error(f'Gemt forslag kunne ikke åbnes ({type(exc).__name__}).')
 
 
+@st.cache_data(show_spinner=False)
+def _checklist_inputs(root, fingerprint):
+    from fpl_model.saved_reports import reviewed_events, saved_reports
+    return saved_reports(root), reviewed_events(root)
+
+
+def _open_latest_suggestion(root, data, now):
+    """Show the coming GW's saved suggestion (usually the autopilot's) without a click."""
+    from fpl_model.saved_reports import latest_for_deadline, saved_reports
+    future=[e for e in data['events'] if utc(e['deadline_time'])>now]
+    if not future:
+        return
+    event=min(future,key=lambda e:e['id'])
+    fingerprint=tuple(sorted((str(p),p.stat().st_mtime_ns) for p in (root/'artifacts/transfers').glob('*/report.json')))
+    row=latest_for_deadline(_saved_reports_cached(str(root),True,fingerprint),event['id'],event['deadline_time'])
+    if row is None:
+        return
+    try:
+        report=json.loads(row['path'].read_text())
+    except (ValueError,OSError):
+        return
+    st.session_state.update(transfer_result=report,transfer_signature=None,
+                            transfer_output=str(row['path'].parent),transfer_auto_opened=report.get('created_at'))
+
+
+def _render_week_checklist(slot, *, root, data, now, readiness, team_ready, team_detail):
+    """Mit hold's weekly routine: data, team, saved runs per model, post-round review."""
+    from fpl_model.saved_reports import week_checklist
+    future=[e for e in data['events'] if utc(e['deadline_time'])>now]
+    if not future:
+        return
+    event=min(future,key=lambda e:e['id'])
+    finished=[e['id'] for e in data['events'] if e.get('finished') and e.get('data_checked')]
+    files=[p for sub in ('transfers','forecast_reviews') for p in (root/'artifacts'/sub).glob('*/report.json')]
+    fingerprint=tuple(sorted((str(p),p.stat().st_mtime_ns) for p in files))
+    reports,reviewed=_checklist_inputs(str(root),fingerprint)
+    steps=week_checklist(event=event['id'],deadline_at=event['deadline_time'],
+        last_finished_event=max(finished) if finished else None,
+        data_ready=readiness['status']=='ready',data_at=friendly_time(data['as_of_at']),
+        team_ready=team_ready,team_detail=team_detail,reports=reports,reviewed=reviewed)
+    for step in steps:
+        if step.get('created_at'):
+            step['detail']=f"Gemt {friendly_time(step['created_at'])} · den sidste før deadline tæller"
+    days=(utc(event['deadline_time'])-now).total_seconds()/86400
+    left='i dag' if days<1 else f'om {int(days)} dag'+('e' if int(days)!=1 else '')
+    slot.html(week_checklist_html(steps,deadline_text=f"GW{event['id']} · deadline {friendly_time(event['deadline_time'])} · {left}"))
+
+
 def render(*, experimental_mode=False):
     state_prefix='lab_' if experimental_mode else ''
+    st.session_state['_editor_key_prefix']=state_prefix
     guest=guest_mode()
     st.html('<div class="lab-kicker">FPL LAB · HOLDPLANLÆGGER</div>')
     st.title('Transferlaboratorium' if experimental_mode else 'Mit hold · næste træk')
@@ -383,7 +454,10 @@ def render(*, experimental_mode=False):
     st.html('<div class="lab-context"><span>OFFICIELLE DATA · '+friendly_time(data['as_of_at'])+
             '</span><span>'+(f'GW{nearest["id"]} · deadline {friendly_time(nearest["deadline_time"])}'
                           if nearest else 'Ingen kommende deadline')+'</span></div>')
-    decision_slot=st.empty() if not experimental_mode else None
+    decision_slot=checklist_slot=None
+    if not experimental_mode:
+        top_left,top_right=st.columns([2,1],gap='medium')
+        decision_slot=top_left.empty();checklist_slot=top_right.empty()
     st.subheader('1. Dit hold')
     render_import(data,LOCAL_ROOT,_reset_editor,guest=guest)
     reconciled,changed=reconcile_sale_prices(st.session_state['team_draft'],data['players'])
@@ -392,8 +466,8 @@ def render(*, experimental_mode=False):
         # squad and chip choices stay in their mounted widgets.
         st.session_state['team_draft']=reconciled
         for key,player_id in list(st.session_state.items()):
-            if key.startswith('owned_id_') and player_id in changed:
-                sale_key='owned_sale_'+key.removeprefix('owned_id_')
+            if key.startswith(editor_key('owned_id_')) and player_id in changed:
+                sale_key=editor_key('owned_sale_'+key.removeprefix(editor_key('owned_id_')))
                 sale=st.session_state.get(sale_key)
                 maximum_sale=pool[player_id]['now_cost']/10
                 if sale is not None and sale>maximum_sale:
@@ -549,15 +623,20 @@ def render(*, experimental_mode=False):
         missing = [r['player_id'] for r in draft.get('players',[]) if r['player_id'] not in pool]
         if missing:st.warning(f'Gemte spiller-ID’er findes ikke i snapshot: {missing}. Vælg dem eksplicit igen.')
         cols=st.columns(3)
-        st.session_state.setdefault('owned_bank',draft['bank']/10 if draft.get('bank') is not None else None)
-        st.session_state.setdefault('owned_free',draft.get('free_transfers'))
-        st.session_state.setdefault('owned_made',draft.get('transfers_made'))
+        # In the browser, switching pages can leave these number inputs empty
+        # (None) rather than unset, so setdefault alone would not restore them.
+        # Refill an empty field from the draft; a typed value is never overwritten.
+        for key,value in ((editor_key('owned_bank'),draft['bank']/10 if draft.get('bank') is not None else None),
+                          (editor_key('owned_free'),draft.get('free_transfers')),
+                          (editor_key('owned_made'),draft.get('transfers_made'))):
+            if st.session_state.get(key) is None:
+                st.session_state[key]=value
         bank=cols[0].number_input('Bank (£m)',min_value=0.,step=.1,
-                                 value=None,key='owned_bank')
+                                 value=None,key=editor_key('owned_bank'))
         free=cols[1].number_input('Resterende gratis transfers',min_value=0,max_value=5,
-                                 value=None,step=1,key='owned_free')
+                                 value=None,step=1,key=editor_key('owned_free'))
         made=cols[2].number_input('Transfers allerede foretaget denne GW',min_value=0,max_value=20,
-                                 value=None,step=1,key='owned_made')
+                                 value=None,step=1,key=editor_key('owned_made'))
         profile=None; error=None
         from fpl_model.ui.chips import render_chip_inventory,render_chip_schedule
         chip_fields={}
@@ -576,14 +655,19 @@ def render(*, experimental_mode=False):
                     cols=st.columns([3,1])
                     # Explicit state sends the reset to mounted browser widgets; merely
                     # changing a keyed widget's default leaves its visible value stale.
-                    st.session_state.setdefault(f'owned_id_{slot}',entry.get('player_id'))
+                    st.session_state.setdefault(editor_key(f'owned_id_{slot}'),entry.get('player_id'))
                     value=entry.get('selling_price')
-                    st.session_state.setdefault(f'owned_sale_{slot}',value/10 if value is not None else None)
+                    # Same page-switch refill as bank/transfers above, but only while
+                    # the slot still holds the saved player: changing the player
+                    # clears the sale on purpose (_clear_sale).
+                    if (st.session_state.get(editor_key(f'owned_sale_{slot}')) is None
+                            and st.session_state.get(editor_key(f'owned_id_{slot}'))==entry.get('player_id')):
+                        st.session_state[editor_key(f'owned_sale_{slot}')]=value/10 if value is not None else None
                     pid=cols[0].selectbox(f'{name} {j+1}',choices,
-                                          format_func=lambda i:labels.get(i,'Vælg spiller'),key=f'owned_id_{slot}',
+                                          format_func=lambda i:labels.get(i,'Vælg spiller'),key=editor_key(f'owned_id_{slot}'),
                                           on_change=_clear_sale,args=(slot,))
                     sale=cols[1].number_input(f'Salgsværdi {name.lower()} {j+1} (£m)',min_value=0.,step=.1,
-                                              value=None,key=f'owned_sale_{slot}')
+                                              value=None,key=editor_key(f'owned_sale_{slot}'))
                     selected.append((pid,sale));slot+=1
         try:
             if free is None or made is None:raise ValueError('Angiv resterende gratis transfers og antal transfers allerede foretaget denne GW.')
@@ -901,9 +985,14 @@ def render(*, experimental_mode=False):
             finally:
                 if permit is not None:permit.release()
     if not guest:_saved_report_picker(LOCAL_ROOT,state_prefix)
+    if not experimental_mode and not guest and 'transfer_result' not in st.session_state:
+        _open_latest_suggestion(LOCAL_ROOT,data,now)
     if state_prefix+'transfer_result' in st.session_state:
         report=st.session_state[state_prefix+'transfer_result']
         stale=st.session_state.get(state_prefix+'transfer_signature')!=signature
+        if stale and not experimental_mode and st.session_state.get('transfer_auto_opened')==report.get('created_at'):
+            from fpl_model.saved_reports import same_team
+            stale=not same_team(report,profile)
         if decision_slot is not None:
             decision=(sequence_decision(report) if report.get('scope')=='transfer_sequences'
                       else immediate_decision(report))
@@ -920,7 +1009,9 @@ def render(*, experimental_mode=False):
             alternatives=alternative_previews(report['packages'],selected_plan)
             decision_slot.html(decision_overview_html(decision,event=decision.get('event',events[0]),
                           names=name_list,stale=stale,chip=chip,alternatives=alternatives,
-                          weeks=selected_plan['per_gw'],data_attention=readiness['status']!='ready'))
+                          weeks=selected_plan['per_gw'],data_attention=readiness['status']!='ready',
+                          estimated_sale_ids=(report.get('profile') or {}).get('price_estimate_ids',[]),
+                          show_alternatives=checklist_slot is None))
         if stale:
             st.warning('Viser en gemt beregning med dens oprindelige hold og indstillinger. Kør igen for dine aktuelle valg.')
         show_report(report,compact=not experimental_mode,media_by_id=media_by_id)
@@ -931,3 +1022,8 @@ def render(*, experimental_mode=False):
             price_estimates=bool(profile and profile.get('price_estimate_ids')) or
                             bool(st.session_state.get('sale_adjusted_ids')),
             can_refresh=not guest))
+    if checklist_slot is not None:
+        _render_week_checklist(checklist_slot,root=(guest_root() if guest else LOCAL_ROOT),data=data,now=now,
+            readiness=readiness,team_ready=not error and len(ids)==15,
+            team_detail=(f"Bank £{bank:.1f}m · {free} gratis transfer".replace('.',',')+('s' if free!=1 else ''))
+                        if bank is not None and free is not None else 'Gemt hold')
