@@ -65,8 +65,12 @@ def solve(rows, event, season, sales, bank, free, count):
     return optimize_sequence({event: rows}, profile, first_count=count, max_per_gw=MAX_TRANSFERS, max_total=MAX_TRANSFERS)
 
 
-def play(season, squad, bank, views, forecasts, actual, *, transfers=True):
-    """One team through the season. forecasts[event][target][player_id] = expected points."""
+def play(season, squad, bank, views, forecasts, actual, *, transfers=True, saved_value=0.):
+    """One team through the season. forecasts[event][target][player_id] = expected points.
+
+    saved_value: points a free transfer must beat to be used instead of saved.
+    A sixth transfer cannot be saved, so the first one is free at the cap of five.
+    """
     pool = {p['id']: p for p in views[FIRST_EVENT]['players']}
     paid = {i: pool[i]['now_cost'] for i in squad}
     free, total, weeks, moves = 1, 0., [], []
@@ -85,7 +89,8 @@ def play(season, squad, bank, views, forecasts, actual, *, transfers=True):
                     plans.append((solve(rows, event, season, sales, bank, free, count), count))
                 except NoTransferSolution:
                     pass
-            plan, used = max(plans, key=lambda p: (p[0]['objective'], -p[1]))
+            cost = lambda count: saved_value*max(0, count-(free == 5))
+            plan, used = max(plans, key=lambda p: (p[0]['objective']-cost(p[1]), -p[1]))
             step = plan['steps'][0]
             points = lambda i: sum(actual[t].get(i, (0, 0))[0] for t in targets)
             if used:
