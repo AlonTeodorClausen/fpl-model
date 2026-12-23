@@ -94,10 +94,10 @@ def report():
 def test_why_is_short_and_uses_saved_numbers():
     data, plan = report()
     decision = dict(event=17, count=1, out=[1], **{'in': [2]}, plan_id='first_1')
-    lines = home.why(data, plan, decision, chips='Chips')
+    lines = home.why(data, plan, decision, chips=['Chips'])
     assert len(lines) == 3
     assert '4,3 point på 80 minutter' in lines[0] and '1,1 point på 17 minutter' in lines[0]
-    assert '67 %' in lines[1] and '−11 og +23' in lines[1] and '55 %' in lines[1]
+    assert lines[1] == 'Chips' and '67 %' in lines[2] and '−11 og +23' in lines[2] and '55 %' in lines[2]
     waiting = home.why(data, plan, dict(decision, count=0, out=[], **{'in': []}))
     assert 'bedre end at gemme den' in waiting[0] and 'i GW18' in waiting[0]
 
@@ -105,9 +105,9 @@ def test_why_is_short_and_uses_saved_numbers():
 def test_chip_line_only_when_a_chip_is_about_to_expire():
     chip = lambda status: dict(status=status)
     team = dict(chip_inventory=dict(halves=dict(first=dict(bench_boost=chip('available'), free_hit=chip('available'), wildcard=chip('used')), second={})))
-    assert home.chip_line(team, 17) == '**Bench Boost og Free Hit** skal bruges senest i GW19, altså inden for 3 runder.'
-    assert '1 runde.' in home.chip_line(team, 19)
-    assert home.chip_line(team, 10) is None and home.chip_line(team, 20) is None and home.chip_line(None, 17) is None
+    assert home.chip_line(team, 17) == ['**Bench Boost og Free Hit** skal bruges senest i GW19, altså inden for 3 runder.']
+    assert '1 runde.' in home.chip_line(team, 19)[0]
+    assert not home.chip_line(team, 10) and not home.chip_line(team, 20) and not home.chip_line(None, 17)
 
 
 def test_card_and_pitch_escape_names_and_mark_new_and_captain():
@@ -129,3 +129,15 @@ def test_opponents_cover_double_and_blank_rounds():
     clubs = {1: 'AAA', 2: 'BBB', 3: 'CCC'}
     assert home.opponents(games, clubs, 1, 17) == ['CCC (U)', 'BBB (H)']
     assert home.opponents(games, clubs, 4, 17) == []
+
+
+def test_chip_plan_leads_the_card_and_replaces_the_transfer_only_claim():
+    data, plan = report()
+    plan['steps'][0]['chip'] = 'bench_boost'
+    decision = dict(event=17, count=1, out=[1], **{'in': [2]}, plan_id='chip_first_1', next_gw_gain=12.1, horizon_gain=20., bank_after=2)
+    card = home.card_html(decision, names=lambda ids: ['X'], captain='C', last_event=20, days_left='', deadline='', chip='bench_boost')
+    assert 'home-chip">Brug Bench Boost' in card and 'kun bruges én gang' in card
+    lines = home.why(data, plan, decision, chips=['A'])
+    assert lines[1] == 'A' and len(lines) == 3 and '55 %' not in lines[2]
+    rebuilt = home.card_html(dict(decision, count=11), names=lambda ids: ['X'], captain='C', last_event=20, days_left='', deadline='', chip='free_hit')
+    assert '<h1>Brug Free Hit</h1>' in rebuilt and 'Sælg' not in rebuilt

@@ -10,7 +10,7 @@ from itertools import combinations, permutations
 import numpy as np
 from fpl_model.optimizer.squad import MINIMUM, MAXIMUM, COUNTS, evaluate_squad, validate_squad
 
-VERSION='autosub_lineup_chips_v2'
+VERSION='autosub_lineup_chips_v3'
 
 
 def optimize_lineup(squad, rows, points, played, *, chip=None):
@@ -37,7 +37,7 @@ def optimize_lineup(squad, rows, points, played, *, chip=None):
     keepers=np.flatnonzero(positions==1).tolist();outfield=np.flatnonzero(positions!=1).tolist()
     minimum=np.array([MINIMUM[p] for p in (2,3,4)])
     maximum=np.array([MAXIMUM[p] for p in (2,3,4)])
-    best=None;best_score=-np.inf;searched=0
+    best=None;best_score=-np.inf;best_xi=-np.inf;searched=0
     for bench_set in combinations(outfield,3):
         xi_out=[i for i in outfield if i not in bench_set]
         formation=np.array([sum(positions[i]==p for i in xi_out) for p in (2,3,4)])
@@ -63,8 +63,11 @@ def optimize_lineup(squad, rows, points, played, *, chip=None):
             bench_value=means[list(order_best)+[reserve]].sum() if chip=='bench_boost' else bench_best+gk_sub
             score=means[xi].sum()+bonus[cap,vice]+bench_value
             searched+=6
-            if score>best_score+1e-12:
-                best_score=score
+            # With Bench Boost every XI scores the same, so start the strongest eleven:
+            # the lineup should still be right if the chip is not played after all.
+            strength=means[xi].sum() if chip=='bench_boost' else 0.
+            if score>best_score+1e-9 or (score>best_score-1e-9 and strength>best_xi+1e-9):
+                best_score=score;best_xi=strength
                 best=dict(squad=ids,starters=[ids[i] for i in xi],bench=[ids[reserve]]+[ids[i] for i in order_best],
                           captain=ids[cap],vice_captain=ids[vice],objective=float(score),
                           chip=chip,planning_bench_points=float(bench_value),planning_captain_bonus=float(bonus[cap,vice]),

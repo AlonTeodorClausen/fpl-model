@@ -13,7 +13,8 @@ import json
 import os
 from pathlib import Path
 
-from fpl_model.chips import LABELS
+from fpl_model.chip_planner import chip_lines, plan_chips
+from fpl_model.chips import LABELS, REBUILDS
 from fpl_model.forecast_review import (STANDARD_MODEL, event_readiness, read_official_context,
                                        review_forecast)
 from fpl_model.label_contracts import utc
@@ -161,7 +162,10 @@ def advice(report):
     names = {r['player_id']: r['name'] for r in rows.get(event, rows.get(str(event)))}
     lineup = plan['lineups'].get(event, plan['lineups'].get(str(event)))
     return dict(event=event, model=report['forecast']['model_version'].split('__')[0],
-                sell=[names[i] for i in step['out']], buy=[names[i] for i in step['in']],
+                # A free hit or wildcard is a new squad, not a list of transfers.
+                sell=[] if step.get('chip') in REBUILDS else [names[i] for i in step['out']],
+                buy=[] if step.get('chip') in REBUILDS else [names[i] for i in step['in']],
+                chip=step.get('chip'), chip_advice=report.get('chip_advice'),
                 gain_next=week['gain_mean'], p_beat=week['p_beat_hold'],
                 gain_p10=week['gain_p10'], gain_p90=week['gain_p90'],
                 gain_horizon=plan['total_gain'], horizon=[s['event'] for s in plan['steps']],
@@ -212,14 +216,22 @@ def run(root, *, entry_id, now=None, force=False, log=print, request_interval=.5
             problem = 'Data er ikke komplette: '+', '.join(readiness['reasons'])
         else:
             events = upcoming[:HORIZON]
-            for family, evolution in MODELS:
+            other = None
+            # The reference first, so the advice can say whether the two models agree on the chips.
+            for family, evolution in reversed(MODELS):
                 bundle = forecast_bundle(data, events, BaselineConfig(), origin_at=_now().isoformat(),
                                          cache_root=root/'artifacts/transfer_forecasts', draws=DRAWS, seed=SEED,
                                          availability_policy='short_doubt_next_gw', evolution=evolution())
-                report = compare_sequences(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL)
+                chips = plan_chips(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL)
+                advises = family == ADVICE_MODEL
+                report = compare_sequences(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL,
+                                           chip_plan={int(e): c for e, c in chips['chosen']['chips'].items()} if chips and advises else {})
+                if chips:
+                    report['chip_advice'] = dict(chips, other=other) if advises else chips
+                    other = dict(model=family, chips=chips['chips'])
                 report['input_readiness'] = dict(readiness, explicitly_accepted=False)
                 path = save_report(report, root/'artifacts/transfers')
-                forecasts.append(dict(advice(report), report=str(path)))
+                forecasts.insert(0, dict(advice(report), report=str(path)))
                 log(f'Gemt GW{events[0]} · {model_label(family)}')
 
         pool = {p['id']: p for p in data['players']}
@@ -266,22 +278,25 @@ def briefing(state):
     if state['forecasts']:
         main = state['forecasts'][0]
         move = (f"Sælg {', '.join(main['sell'])} · køb {', '.join(main['buy'])}" if main['buy']
-                else 'Ingen transfer: behold holdet')
+                else '' if main.get('chip') in REBUILDS else 'Ingen transfer: behold holdet')
+        move = ' · '.join(part for part in (move, f"brug {LABELS[main['chip']]}" if main.get('chip') else '') if part)
         deadline = danish_time(state['deadlines'][str(main['event'])])
         lines += [f"# GW{main['event']}: {move}", '', f'Deadline {deadline}.', '']
-        if main['buy']:
+        if main['buy'] or main.get('chip'):
             span = f"GW{main['horizon'][0]}–{main['horizon'][-1]}"
             lines += [f"- Forventet gevinst: **{_da(main['gain_next'], sign=True)} point** i GW{main['event']}, "
                       f"{_da(main['gain_horizon'], sign=True)} over {span}",
                       f"- Bedre end at beholde i {main['p_beat']*100:.0f} % af scenarierne "
                       f"(typisk {_da(main['gain_p10'], 0, True)} til {_da(main['gain_p90'], 0, True)} point)",
-                      f"- Regn med mindre: i testen holdt cirka {GAIN_KEPT[main['model']]*100:.0f} % af den lovede gevinst",
                       f"- Bank bagefter: £{_da(main['bank_after']/10)}m · {main['free_transfers_left']} gratis tilbage"]
+            # Tested for transfers alone, so not claimed for a plan with chips.
+            if not ((main.get('chip_advice') or {}).get('chosen') or {}).get('chips'):
+                lines.append(f"- Regn med mindre: i testen holdt cirka {GAIN_KEPT[main['model']]*100:.0f} % af den lovede gevinst")
         lines += [f"- Anfører: **{main['captain']}** (vice: {main['vice_captain']})",
                   f"- Bænk: {', '.join(main['bench'])}"]
         for other in state['forecasts'][1:]:
             same = other['sell'] == main['sell'] and other['buy'] == main['buy'] and other['captain'] == main['captain']
-            view = ('er enig' if same else
+            view = (('er enig om transfer og anfører' if main.get('chip') else 'er enig') if same else
                     (f"sælger {', '.join(other['sell'])} og køber {', '.join(other['buy'])}" if other['buy'] else 'beholder holdet')
                     + f", anfører {other['captain']}")
             lines.append(f"- {model_label(other['model'])} (sammenligning) {view}")
@@ -290,7 +305,10 @@ def briefing(state):
     if team['doubts']:
         lines += ['**Hold øje med:** '+'; '.join(
             d['name']+(f" ({d['news']})" if d['news'] else '') for d in team['doubts']), '']
-    if team['chips']['names'] and state['next_event']:
+    chips = chip_lines(state['forecasts'][0].get('chip_advice'), state['forecasts'][0]['event']) if state['forecasts'] else []
+    if chips:
+        lines += ['**Chips**', '', *('- '+line for line in chips), '']
+    elif team['chips']['names'] and state['next_event']:
         left = team['chips']['last_event']-state['next_event']+1
         if left <= 5:
             lines += [f"**Chips, der udløber:** {', '.join(team['chips']['names'])} skal bruges senest i "

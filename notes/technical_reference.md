@@ -230,6 +230,6 @@ Under **Mit hold → Prognosemodel** findes det fravalgte tilvalg **Eksperiment:
 **Mit hold** bruger nu én standardprognose. Bekræft dine chips under **Redigér hold →
 Mine chips**, vælg derefter chipuge under **Planlæg transfers → Chips i denne plan**.
 Wildcard, Free Hit, Triple Captain og Bench Boost understøttes med manuelt valgte uger
-inden for 1–4 GWs. Automatisk chipstrategi frem til GW19 kommer senere.
+inden for 1–4 GWs. Chips, der snart udløber, planlægges automatisk af autopiloten ([chip_plan.md](chip_plan.md)).
 Modelvalg og forsøg ligger under **Analyse og eksperimenter → Transferlaboratorium**.
 Se [regler, brug og begrænsninger](chips.md).

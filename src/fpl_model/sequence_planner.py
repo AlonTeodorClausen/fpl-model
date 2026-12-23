@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from fpl_model.chips import REBUILDS, LABELS, validate_chip_plan, normalize_chip_inventory
 from fpl_model.my_team import validate_profile
-from fpl_model.optimizer.transfer_sequences import optimize_sequence
+from fpl_model.optimizer.transfer_sequences import optimize_sequence, relevant_rows
 from fpl_model.optimizer.transfers import NoTransferSolution
 from fpl_model.optimizer.squad import evaluate_squad
 from fpl_model.transfer_planner import paired_gain_diagnostics
@@ -56,6 +56,9 @@ def compare_sequences(bundle,profile,*,max_per_gw=2,max_total=4,locked=(),exclud
     if chip_plan:jobs += [('chip',c) for c in ([None] if first_chip in REBUILDS else counts)]
     active=normalize_chip_inventory(profile).get('active_chip')
     binding=bool(active and active['event'] in bundle['events'])
+    # Chip plans are much larger problems; without this they run out of time.
+    chip_rows=relevant_rows(bundle['rows'],owned|set(locked)|{r['player_id'] for r in (profile.get('pre_transfer_state') or {}).get('players',[])},
+                            excluded=excluded) if chip_plan else None
     existing_hits=profile.get('pre_transfer_state',{}).get('existing_hits',0) if profile['transfers_made'] else 0
     if existing_hits and profile['pre_transfer_state'].get('event')!=first:
         raise ValueError('Bekræft eksisterende hits for den aktuelle GW.')
@@ -66,7 +69,7 @@ def compare_sequences(bundle,profile,*,max_per_gw=2,max_total=4,locked=(),exclud
         if progress:progress(label+' …')
         settings=dict(max_per_gw=0,max_total=0,bench_weight=bench_weight,time_limit=time_limit) if family=='hold' else config
         try:
-            plan=optimize_sequence(bundle['rows'],profile,first_count=count,
+            plan=optimize_sequence(chip_rows if family=='chip' else bundle['rows'],profile,first_count=count,
                 chip_plan=chip_plan if family=='chip' else {},chip_context=chip_context,**settings)
         except NoTransferSolution as exc:
             if family=='hold':raise
@@ -103,7 +106,7 @@ def compare_sequences(bundle,profile,*,max_per_gw=2,max_total=4,locked=(),exclud
                     criterion='optimizer_objective',not_simulated_points_optimum=True),
                 limitations=[
                     'Fremtidige transfers og opstillinger planlægges med samme information som i dag; genplanlæg efter nye nyheder.',
-                    'Ingen værdi sat på ukendt fremtidig information eller resterende transfers efter horisonten. Chips placeres manuelt; ingen automatisk GW19-strategi.',
+                    'Ingen værdi sat på ukendt fremtidig information eller resterende transfers efter horisonten. Kun chips, der udløber inden for horisonten, får et forslag.',
                     'Faste fremtidige priser. Oprindelig salgsværdi gælder kun indtil første salg; genkøb sker til købspris.',
                     'Kandidattrupper findes med vægtet bænk. XI, bænkerækkefølge og anfører/vice vælges udtømmende inkl. autosubs i planlægningsscenarier; evaluering er separat.',
                     'Solverens gap gælder kun kandidatsøgningen. Ingen garanti for globalt optimale transfertrupper inklusive autosubs.',

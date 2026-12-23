@@ -60,5 +60,5 @@ Hvordan prognoser og nye modeller vurderes, er fastlagt på forhånd i [evalueri
 
 - [Teknisk reference](notes/technical_reference.md): data, antagelser, evaluering, gæstetilstand og kommandoer i detaljer.
 - [Efterkontrol af gemte forslag](notes/daily_forecast_review.md)
-- [Chips](notes/chips.md) og [transferforløb](notes/my_team_transfers.md)
+- [Chips](notes/chips.md), [chipplanen](notes/chip_plan.md) og [transferforløb](notes/my_team_transfers.md)
 - Gamle prognosecaches kan flyttes til side med `make prune-caches` (prøvekørsel; tilføj `--apply` i scriptet for at flytte). Alt, en efterkontrol kan få brug for, beholdes.

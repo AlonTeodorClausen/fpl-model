@@ -14,9 +14,33 @@ from fpl_model.optimizer.squad import COUNTS, MINIMUM, MAXIMUM, validate_squad
 from fpl_model.optimizer.transfers import NoTransferSolution
 
 
+def relevant_rows(rows_by_event, keep_ids, *, excluded=(), clubs=5):
+    """Leave out players that cannot improve a plan, so chip plans can be solved in time.
+
+    A player goes only if players from at least `clubs` different clubs cost no
+    more and are forecast at least as well in every round. Owned players stay.
+    """
+    events=sorted(rows_by_event);base=rows_by_event[events[0]]
+    xp={e:{r['player_id']:r['xp'] for r in rows_by_event[e]} for e in events}
+    kept=set(keep_ids);blocked=set(keep_ids)|set(excluded)
+    for pos in COUNTS:
+        group=[r for r in base if r['position']==pos]
+        points=np.array([[xp[e][r['player_id']] for e in events] for r in group]).reshape(len(group),len(events))
+        price=np.array([r['price'] for r in group]);ids=np.array([r['player_id'] for r in group])
+        team=np.array([r['team_id'] for r in group])
+        usable=np.array([r.get('can_select',True) and r['player_id'] not in blocked for r in group],dtype=bool)
+        for i,r in enumerate(group):
+            no_worse=usable & (price<=price[i]) & (points>=points[i]).all(axis=1)
+            # Of identical players the lowest ID counts as the better one.
+            better=no_worse & ((price<price[i]) | (points>points[i]).any(axis=1) | (ids<ids[i]))
+            if len(set(team[better]))<clubs:kept.add(r['player_id'])
+    return {e:[r for r in rows_by_event[e] if r['player_id'] in kept] for e in events}
+
+
 def optimize_sequence(rows_by_event, profile, *, first_count=0, max_per_gw=2,
                       max_total=4, locked=(), excluded=(), allow_hits=False,
-                      bench_weight=.1, time_limit=30, chip_plan=None, chip_context=None):
+                      bench_weight=.1, time_limit=30, chip_plan=None, chip_context=None,
+                      free_count=False):
     events=sorted(rows_by_event)
     if not 1<=len(events)<=4 or events!=list(range(events[0],events[0]+len(events))):
         raise ValueError('Vælg 1–4 sammenhængende GWs.')
@@ -29,11 +53,12 @@ def optimize_sequence(rows_by_event, profile, *, first_count=0, max_per_gw=2,
     profile=resolve_chip_origin(profile,first_chip)
     for v,maximum in ((max_per_gw,15),(max_total,60)):
         if type(v) is not int or not 0<=v<=maximum:raise ValueError('Ugyldig transfergrænse.')
-    if first_count is None and not rebuild:raise ValueError('Fri omlægning kræver WC/FH.')
+    if free_count and first_count is not None:raise ValueError('Frit antal kan ikke kombineres med et fast antal.')
+    if first_count is None and not rebuild and not free_count:raise ValueError('Fri omlægning kræver WC/FH.')
     if first_count is not None and (type(first_count) is not int or not 0<=first_count<=15):raise ValueError('Ugyldig transfergrænse.')
-    if not rebuild and first_count>min(max_per_gw,max_total,20-profile['transfers_made']):
+    if not rebuild and not free_count and first_count>min(max_per_gw,max_total,20-profile['transfers_made']):
         raise NoTransferSolution('Transfergrænsen tillader ikke dette antal nu.')
-    if not rebuild and not allow_hits and first_count>profile['free_transfers']:
+    if not rebuild and not free_count and not allow_hits and first_count>profile['free_transfers']:
         raise NoTransferSolution('Dette antal transfers nu kræver pointfradrag.')
     if not math.isfinite(time_limit) or time_limit<=0 or not math.isfinite(bench_weight) or not 0<=bench_weight<=1:
         raise ValueError('Ugyldig solver-/bænkindstilling.')

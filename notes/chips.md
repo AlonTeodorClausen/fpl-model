@@ -45,7 +45,7 @@ ellers beskriver almindelige forslag point efter nye hitomkostninger.
 
 ## Begrænsninger
 
-Chipuger vælges manuelt. Der er endnu ingen automatisk chipkalender frem til GW19.
+Chips, der udløber inden for horisonten, får automatisk et forslag ([chip_plan.md](chip_plan.md)). Andre chipuger vælges manuelt.
 Prognoser og fremtidige priser genbruges gennem den valgte korte horisont. Senere
 skader, prisændringer og nye nyheder simuleres ikke som en komplet fremtidig proces.
 

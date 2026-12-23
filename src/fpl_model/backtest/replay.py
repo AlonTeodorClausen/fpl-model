@@ -65,11 +65,12 @@ def solve(rows, event, season, sales, bank, free, count):
     return optimize_sequence({event: rows}, profile, first_count=count, max_per_gw=MAX_TRANSFERS, max_total=MAX_TRANSFERS)
 
 
-def play(season, squad, bank, views, forecasts, actual, *, transfers=True, saved_value=0.):
+def play(season, squad, bank, views, forecasts, actual, *, transfers=True, saved_value=0., squads=None):
     """One team through the season. forecasts[event][target][player_id] = expected points.
 
     saved_value: points a free transfer must beat to be used instead of saved.
     A sixth transfer cannot be saved, so the first one is free at the cap of five.
+    squads: a dict to fill with each round's prices paid and bank, after transfers.
     """
     pool = {p['id']: p for p in views[FIRST_EVENT]['players']}
     paid = {i: pool[i]['now_cost'] for i in squad}
@@ -103,6 +104,8 @@ def play(season, squad, bank, views, forecasts, actual, *, transfers=True, saved
             for i in step['in']:
                 paid[i] = pool[i]['now_cost']
             bank = step['bank_after']
+        if squads is not None:
+            squads[event] = dict(paid), bank
         rows = table(view, forecasts[event][event], paid)
         rows = [r for r in rows if r['player_id'] in paid]
         lineup = solve(rows, event, season, {i: selling_price(paid[i], pool[i]['now_cost']) for i in paid},

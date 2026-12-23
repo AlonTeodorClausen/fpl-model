@@ -109,3 +109,12 @@ def test_captain_vice_cover_and_legality_with_multiple_absences():
     score=evaluate_squad(team,rows,points,active)
     assert score['captain_bonus'][60]>0
     assert team['objective']==pytest.approx(score['points'].mean())
+
+
+def test_bench_boost_still_starts_the_strongest_eleven():
+    rows,points,active=fixture();active[:]=True
+    points[:]=np.arange(15)[::-1]+1.
+    boosted=optimize(list(range(15)),rows,points,active,chip='bench_boost')
+    normal=optimize(list(range(15)),rows,points,active)
+    assert boosted['objective']==pytest.approx(points[0].sum()+points[0].max())
+    assert set(boosted['starters'])==set(normal['starters']) and boosted['captain']==normal['captain']

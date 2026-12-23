@@ -337,6 +337,22 @@ def _open_latest_suggestion(root, data, now):
                             transfer_output=str(row['path'].parent),transfer_auto_opened=report.get('created_at'))
 
 
+def _saved_chip_advice(root, data, now, profile):
+    """The chip plan in the coming GW's saved suggestion, if it is for this very team."""
+    from fpl_model.saved_reports import ADVICE_MODEL,latest_for_deadline,same_team
+    future=[e for e in data['events'] if utc(e['deadline_time'])>now]
+    if not future:
+        return None
+    event=min(future,key=lambda e:e['id'])
+    fingerprint=tuple(sorted((str(p),p.stat().st_mtime_ns) for p in (root/'artifacts/transfers').glob('*/report.json')))
+    row=latest_for_deadline(_saved_reports_cached(str(root),(ADVICE_MODEL,),fingerprint),event['id'],event['deadline_time'])
+    try:
+        report=json.loads(row['path'].read_text()) if row else {}
+    except (ValueError,OSError):
+        return None
+    return report.get('chip_advice') if same_team(report,profile) else None
+
+
 def _render_week_checklist(slot, *, root, data, now, readiness, team_ready, team_detail):
     """Mit hold's weekly routine: data, team, saved runs per model, post-round review."""
     from fpl_model.saved_reports import week_checklist
@@ -750,7 +766,9 @@ def render(*, experimental_mode=False):
     events=list(range(start,start+horizon))
     st.caption('Standard: vi kan vente med transfers til en senere runde. Ingen pointfradrag. Flere valg nedenfor.')
     with st.expander('Tilpas transferplan, chips og antagelser', expanded=experimental_mode):
-        chip_plan=render_chip_schedule(profile,events,data,now.isoformat()) if profile and not error else {}
+        chip_advice=_saved_chip_advice(LOCAL_ROOT,data,now,profile) if profile and not error and not guest and not experimental_mode else None
+        suggested_chips={int(e):c for e,c in chip_advice['chosen']['chips'].items()} if chip_advice else {}
+        chip_plan=render_chip_schedule(profile,events,data,now.isoformat(),suggested_chips) if profile and not error else {}
         mode=st.selectbox('Planlægning',['Transfers uge for uge','Alle transfers nu'])
         sequential=mode=='Transfers uge for uge'
         cols=st.columns(2)
@@ -984,6 +1002,7 @@ def render(*, experimental_mode=False):
                     report=compare_packages(bundle,profile,max_transfers=int(maximum),locked=locked,excluded=excluded,
                                             allow_hits=hits,progress=status.info)
                 report['input_readiness']=dict(readiness,explicitly_accepted=limited_acceptance)
+                if chip_advice and chip_plan==suggested_chips:report['chip_advice']=chip_advice
                 output=None if guest else save_report(report,LOCAL_ROOT/'artifacts/transfers')
                 st.session_state.update({state_prefix+'transfer_result':report,state_prefix+'transfer_signature':signature,state_prefix+'transfer_output':str(output)})
                 status.success('Sammenligningen er klar i denne session. Download den, hvis du vil gemme den.' if guest else

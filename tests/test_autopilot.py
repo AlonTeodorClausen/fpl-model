@@ -109,3 +109,15 @@ def test_briefing_reports_the_advice_that_was_given_in_each_round():
                                    row(17, 'component_v3', 57.)]))
     assert 'GW16 bagefter:** forslaget gav 48' in text and 'GW17 bagefter:** forslaget gav 57' in text
     assert 'gav 40' not in text
+
+
+def test_briefing_names_the_chip_to_use_now_and_drops_the_transfer_only_claim():
+    base = state()
+    chips = dict(last_event=19, chosen=dict(chips={'17': 'bench_boost'}),
+                 chips=dict(bench_boost=dict(event=17, gain=12.2, rounds={'17': 0., '18': -1.7})))
+    main = dict(base['forecasts'][0], chip='bench_boost', chip_advice=chips)
+    text = briefing(dict(base, forecasts=[main]))
+    assert text.startswith('# GW17: Sælg A · køb B · brug Bench Boost')
+    assert 'Brug Bench Boost i GW17' in text and 'af den lovede gevinst' not in text and 'udløber:' not in text
+    rebuilt = briefing(dict(base, forecasts=[dict(main, sell=[], buy=[], chip='free_hit')]))
+    assert rebuilt.startswith('# GW17: brug Free Hit')
