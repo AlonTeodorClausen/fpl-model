@@ -5,7 +5,7 @@ import json
 import pytest
 
 from fpl_model import autopilot
-from fpl_model.autopilot import briefing, current_team, due, models_for, single_run
+from fpl_model.autopilot import briefing, current_team, due, single_run
 
 NOW = datetime(2026, 12, 23, 12, tzinfo=timezone.utc)
 iso = lambda **delta: (NOW+timedelta(**delta)).isoformat()
@@ -24,10 +24,13 @@ def test_due_only_near_deadline_after_deadline_or_while_waiting_for_results():
     assert due(passed, NOW) == 'en deadline er passeret siden sidst'
 
 
-def test_candidate_runs_only_in_its_assessment_rounds():
-    assert [m for m, _ in models_for(16)] == ['component_baseline_v1']
-    assert [m for m, _ in models_for(17)] == ['component_baseline_v1', 'component_v3']
-    assert models_for(17)[1][1].version == 'component_v3'
+def test_v3_gives_the_advice_and_the_earlier_model_is_always_saved_too():
+    from fpl_model.saved_reports import ADVICE_MODEL
+    from fpl_model.ui.forecast_controls import standard_forecast_settings
+    (first, settings), (second, reference) = autopilot.MODELS
+    assert first == ADVICE_MODEL == settings().version == 'component_v3'
+    assert second == 'component_baseline_v1' and reference() is None
+    assert standard_forecast_settings()['evolution'] == settings()
 
 
 def test_overlapping_runs_are_refused_and_an_old_lock_is_replaced(tmp_path):
@@ -75,10 +78,10 @@ def test_team_is_rebuilt_when_old_kept_when_confirmed_and_refused_when_unclear(t
 
 
 def state(**changes):
-    plan = dict(event=17, model='component_baseline_v1', sell=['A'], buy=['B'], gain_next=1.24, p_beat=.56,
+    plan = dict(event=17, model='component_v3', sell=['A'], buy=['B'], gain_next=1.24, p_beat=.56,
                 gain_p10=-5.0, gain_p90=7.0, gain_horizon=3.1, horizon=[17, 18, 19, 20], bank_after=4,
                 free_transfers_left=0, captain='C', vice_captain='D', starters=[], bench=['E'], expected_points=60)
-    return dict(dict(problem=None, forecasts=[plan, dict(plan, model='component_v3', sell=[], buy=[])],
+    return dict(dict(problem=None, forecasts=[plan, dict(plan, model='component_baseline_v1', sell=[], buy=[])],
                      deadlines={'17': '2026-12-26T11:00:00Z'}, next_event=17, reviews=[],
                      team=dict(source='gemt hold', bank=24, free_transfers=1, transfers_made=0,
                                doubts=[dict(name='A', news='Knæ', chance=50)],
@@ -89,7 +92,8 @@ def test_briefing_leads_with_the_decision_and_warns_about_expiring_chips():
     text = briefing(state())
     assert text.startswith('# GW17: Sælg A · køb B')
     assert '+1,2 point' in text and '56 %' in text and '−5 til +7' in text
-    assert 'beholder holdet, anfører C' in text
+    assert 'Tidligere model (sammenligning) beholder holdet, anfører C' in text
+    assert 'cirka 55 % af den lovede gevinst' in text
     assert 'senest i GW19 (3 runder tilbage)' in text and 'A (Knæ)' in text
     assert 'udløber' not in briefing(state(next_event=10))
 
@@ -97,3 +101,11 @@ def test_briefing_leads_with_the_decision_and_warns_about_expiring_chips():
 def test_briefing_says_plainly_when_there_is_no_forecast():
     text = briefing(state(problem='Data er ikke komplette', forecasts=[]))
     assert text.startswith('# FPL: ingen ny anbefaling') and 'Data er ikke komplette' in text
+
+
+def test_briefing_reports_the_advice_that_was_given_in_each_round():
+    row = lambda event, model, points: dict(event=event, model=model, suggested=points, hold=50., predicted_gain=2.)
+    text = briefing(state(reviews=[row(16, 'component_baseline_v1', 48.), row(17, 'component_baseline_v1', 40.),
+                                   row(17, 'component_v3', 57.)]))
+    assert 'GW16 bagefter:** forslaget gav 48' in text and 'GW17 bagefter:** forslaget gav 57' in text
+    assert 'gav 40' not in text

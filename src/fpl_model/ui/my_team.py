@@ -274,32 +274,32 @@ def show_report(report, *, compact=False, media_by_id=None):
 
 
 @st.cache_data(show_spinner=False)
-def _saved_reports_cached(root, standard_only, fingerprint):
+def _saved_reports_cached(root, models, fingerprint):
     from fpl_model.saved_reports import saved_reports
-    return saved_reports(root, standard_only=standard_only)
+    return saved_reports(root, models=models)
 
 
 def _saved_report_picker(root, state_prefix):
     """Saved reports stay readable even when fresh inputs have no valid deadline.
 
-    Mit hold lists only standard-model runs, so an experiment can never be
-    mistaken for the week's suggestion; the lab lists every model, labelled.
+    Mit hold lists only the models that give or gave its advice, so an experiment
+    can never be mistaken for the week's suggestion; the lab lists every model.
     """
-    from fpl_model.saved_reports import model_label
-    standard_only=state_prefix==''
+    from fpl_model.saved_reports import ADVICE_MODEL,STANDARD_MODEL,model_label
+    models=(ADVICE_MODEL,STANDARD_MODEL) if state_prefix=='' else None
     with st.expander('Åbn tidligere transferforslag'):
         files=list((root/'artifacts/transfers').glob('*/report.json'))
         fingerprint=tuple(sorted((str(p),p.stat().st_mtime_ns) for p in files))
-        saved=_saved_reports_cached(str(root),standard_only,fingerprint)
+        saved=_saved_reports_cached(str(root),models,fingerprint)
         if not saved:
             st.caption('Ingen gemte transferforslag endnu.')
             return
-        if standard_only:
-            st.caption('Kun forslag med standardmodellen. Forsøg findes i Transferlaboratoriet.')
+        if models:
+            st.caption('Model v3 giver rådene fra GW17; før det var det den tidligere model. Forsøg findes i Transferlaboratoriet.')
         def option(i):
             row=saved[i]
             parts=[f"{i+1}. "+(f"GW{row['event']} · " if row['event'] else '')+saved_comparison_option(row['path'])]
-            if not standard_only:parts.append(model_label(row['model']))
+            parts.append(model_label(row['model']))
             return ' · '.join(parts)
         index=st.selectbox('Gemt sammenligning',range(len(saved)),format_func=option)
         path=saved[index]['path']
@@ -320,13 +320,13 @@ def _checklist_inputs(root, fingerprint):
 
 def _open_latest_suggestion(root, data, now):
     """Show the coming GW's saved suggestion (usually the autopilot's) without a click."""
-    from fpl_model.saved_reports import latest_for_deadline, saved_reports
+    from fpl_model.saved_reports import ADVICE_MODEL,latest_for_deadline
     future=[e for e in data['events'] if utc(e['deadline_time'])>now]
     if not future:
         return
     event=min(future,key=lambda e:e['id'])
     fingerprint=tuple(sorted((str(p),p.stat().st_mtime_ns) for p in (root/'artifacts/transfers').glob('*/report.json')))
-    row=latest_for_deadline(_saved_reports_cached(str(root),True,fingerprint),event['id'],event['deadline_time'])
+    row=latest_for_deadline(_saved_reports_cached(str(root),(ADVICE_MODEL,),fingerprint),event['id'],event['deadline_time'])
     if row is None:
         return
     try:
@@ -367,7 +367,7 @@ def render(*, experimental_mode=False):
     st.html('<div class="lab-kicker">FPL LAB · HOLDPLANLÆGGER</div>')
     st.title('Transferlaboratorium' if experimental_mode else 'Mit hold · næste træk')
     if not experimental_mode:
-        st.caption('Standardprognose')
+        st.caption('Prognoser fra model v3')
     player_detail_slot=st.container()
     if guest:
         st.caption('Dit hold gemmes kun i denne session. Download det for at beholde det.')
@@ -495,7 +495,7 @@ def render(*, experimental_mode=False):
     history_gap=data.get('coverage',{}).get('history_refresh_required',False)
     st.caption(f"Priser og status hentet {friendly_time(data['as_of_at'])} · "
                f"spillerhistorik hentet {friendly_time(history_at)} · " +
-               ('Standardprognose uden odds' if not experimental_mode else 'Valgt forsøgsmodel nedenfor'))
+               ('Model v3' if not experimental_mode else 'Valgt forsøgsmodel nedenfor'))
     with st.expander('Data og hentetider'):
         st.write(f"Spillerpriser, status og kampplan: **{friendly_time(data['as_of_at'])}**")
         st.write(f"Kampvis historik: **{friendly_time(history_at)}**")
@@ -805,7 +805,7 @@ def render(*, experimental_mode=False):
         with st.expander('Beregningsindstillinger og antagelser'):
             draws=st.selectbox('Scenarier',[3000,1000,500] if guest else [3000,1000,500,10000])
             seed=st.number_input('Seed',min_value=0,max_value=2147483647,value=42,step=1)
-            st.write('Standardmodellen og priserne bevares. Tilgængelighed følger det valgte scenarie; manuelle GW-antagelser har forrang. '
+            st.write('Priserne holdes faste. Tilgængelighed følger det valgte scenarie; manuelle GW-antagelser har forrang. '
                      'Chips placeres manuelt. Bænkvægt i kandidatsøgningen: 0,1; Bench Boost værdisætter hele truppen.')
     request=(str(chosen),str(history),data.get('manifest_sha256'),
              json.dumps(data.get('input_sources'),sort_keys=True),tuple(events),model,

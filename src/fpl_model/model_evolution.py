@@ -40,6 +40,11 @@ class EvolutionConfig:
         return 'component_shared_goals_v1' if self.shared_goals else 'component_role_minutes_v1'
 
 
+def model_v3():
+    """The settings behind the advice on Mit hold and in the autopilot."""
+    return EvolutionConfig(shared_goals=False, minutes_method='minutes_v3')
+
+
 def position_priors(players, histories, past, config):
     """Only complete, same-team histories inform positional prior centres."""
     from fpl_model.history_coverage import history_window

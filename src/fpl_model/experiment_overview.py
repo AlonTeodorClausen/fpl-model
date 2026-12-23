@@ -1,9 +1,9 @@
 """One status table for every model experiment; mirrors notes/experiments.md."""
 
-STATUS_ORDER = ['Standard', 'Tilvalg', 'Afprøves', 'Pensioneret']
+STATUS_ORDER = ['Bruges', 'Sammenligning', 'Tilvalg', 'Pensioneret']
 
 EXPERIMENTS = [
-    dict(name='Standardmodel', version='component_baseline_v1', status='Standard',
+    dict(name='Tidligere model', version='component_baseline_v1', status='Sammenligning',
          changes='Hele prognosen: spilletid, mål, assists, clean sheets, bonus og øvrige hændelser.',
          result='Reference for alle andre forsøg. Bedre point-MAE end det simple gennemsnit i GW8–10, '
                 'men dårligere minut-MAE for faste spillere.',
@@ -12,14 +12,14 @@ EXPERIMENTS = [
          changes='Mål, assists og clean sheets fordeles ud fra bookmakerodds, hvor der er gemte odds.',
          result='Endnu ikke efterkontrolleret på endelige udfald. Kræver manuelt hentede odds.',
          note='attacking_odds.md'),
-    dict(name='Model v3', version='component_v3', status='Afprøves',
+    dict(name='Model v3', version='component_v3', status='Bruges',
          changes='Spilletid lært af to tidligere sæsoner, holdstyrke målt på xG og justeret for modstandere.',
-         result='Bedre prognoser end standardmodellen i alle 35 runder af 2025/26, som den ikke er trænet på. '
-                'Transferråd: +28 point mod et simpelt gennemsnit, men det er ikke sikkert. Afprøves på GW17–20.',
+         result='Bedre prognoser end den tidligere model i alle 35 runder af 2025/26, som den ikke er trænet på. '
+                'Transferråd: +28 point mod et simpelt gennemsnit, men det er ikke sikkert. Kontrolleres mod den tidligere model på GW17–20.',
          note='model_v3.md'),
     dict(name='Minutmodel v2.1', version='component_minutes_v2_1', status='Pensioneret',
          changes='Kun spilletid: tre trin, nyere kampe vægter mest.',
-         result='Bedre end standardmodellen i 105 af 105 tidligere runder, men v3 er klart bedre endnu.',
+         result='Bedre end den tidligere model i 105 af 105 tidligere runder, men v3 er klart bedre endnu.',
          note='minutes_v2.md'),
     dict(name='Tålmodighed med transfers', version='saved_value_4', status='Pensioneret',
          changes='Gemmer en transfer, medmindre den er mindst 4 point værd.',

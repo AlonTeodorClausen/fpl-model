@@ -305,6 +305,10 @@ def test_default_daily_reference_is_per_model_so_a_later_v2_run_does_not_replace
              for origin,created,model in [('2026-09-10T12:00:00Z','2026-09-10T12:01:00Z','component_baseline_v1'),
                                           ('2026-09-10T13:00:00Z','2026-09-10T13:01:00Z','component_minutes_v2')]]
     assert preferred_review_index(choices,context,datetime(2026,9,21,tzinfo=timezone.utc))==0
+    # Once v3 gives the advice, its run opens even if the reference was saved later.
+    choices[0]['model'],choices[1]['model']='component_v3','component_baseline_v1'
+    assert preferred_review_index(choices,context,datetime(2026,9,21,tzinfo=timezone.utc))==0
+
 
 def test_single_snapshot_reference_is_verified_without_rewriting_old_report(tmp_path):
     from fpl_model.forecast_review import review_forecast

@@ -4,10 +4,10 @@ Samme oversigt vises under **Analyse og eksperimenter**. Kilden er `src/fpl_mode
 
 | Forsøg | Status | Ændrer | Resultat |
 |---|---|---|---|
-| Standardmodel (`component_baseline_v1`) | Standard | Hele prognosen | Reference. Bedre point-MAE end det simple gennemsnit i GW8–10, men dårligere minut-MAE for faste spillere. |
+| Tidligere model (`component_baseline_v1`) | Sammenligning | Hele prognosen | Reference. Bedre point-MAE end det simple gennemsnit i GW8–10, men dårligere minut-MAE for faste spillere. |
 | [Odds til angreb og forsvar](attacking_odds.md) | Tilvalg | Mål, assists og clean sheets fra bookmakerodds | Endnu ikke efterkontrolleret på endelige udfald. Kræver manuelt hentede odds. |
-| [Model v3](model_v3.md) | Afprøves | Spilletid lært af data, holdstyrke på xG | Bedre prognoser i alle 35 runder af en utrænet sæson. Transferråd +28 point, ikke sikkert. Afprøves på GW17–20. |
-| [Minutmodel v2.1](minutes_v2.md) | Pensioneret | Kun spilletid | Bedre end standardmodellen i 105 af 105 tidligere runder; v3 er klart bedre endnu. |
+| [Model v3](model_v3.md) | Bruges | Spilletid lært af data, holdstyrke på xG | Bedre prognoser i alle 35 runder af en utrænet sæson. Transferråd +28 point, ikke sikkert. Afprøves på GW17–20. |
+| [Minutmodel v2.1](minutes_v2.md) | Pensioneret | Kun spilletid | Bedre end den tidligere model i 105 af 105 tidligere runder; v3 er klart bedre endnu. |
 | [Tålmodighed med transfers](model_v3.md) | Pensioneret | Gem en transfer under 4 points gevinst | +76 point under udvikling, −7 på den utrænede sæson. |
 | [Defensiv oddsvariant](defensive_odds.md) | Pensioneret | Kun clean sheets og indkasserede mål | 0 af 10 kampe fik odds i testen. Dækket af oddsmodellen for angreb og forsvar. |
 | [Rolle, returminutter og fælles mål](model_evolution.md) | Pensioneret | Nyere rollehistorik, returantagelser, fælles holdmål | Faste spilleres minut-MAE 21,46 → 22,92. Afløses af v2. |

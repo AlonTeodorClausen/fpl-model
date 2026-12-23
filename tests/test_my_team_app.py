@@ -537,7 +537,7 @@ def test_future_doubt_scenario_is_visible_and_saved(monkeypatch,tmp_path):
     assert next(r for r in rows[6] if r['player_id']==1)['availability_factor']==1.
     next(w for w in app.selectbox if w.label=='Tilgængelighed i senere GWs').set_value('hold_current').run()
     next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run(timeout=60)
-    assert app.session_state['transfer_result']['forecast']['model_version']=='component_baseline_v1'
+    assert app.session_state['transfer_result']['forecast']['model_version']=='component_v3'
 
 
 def test_normal_selection_ignores_stale_session_and_follows_new_local_capture(monkeypatch,tmp_path):

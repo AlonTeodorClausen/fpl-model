@@ -59,7 +59,8 @@ def sequence_decision(report):
         raise ValueError('Incomplete strategy comparison')
     first = chosen['steps'][0]
     paired = chosen.get('paired_horizon') or {}
-    return dict(plan_id=chosen['plan_id'], label=chosen['label'], event=first['event'],
+    return dict(model=(report.get('forecast') or {}).get('model_version'),
+                plan_id=chosen['plan_id'], label=chosen['label'], event=first['event'],
                 count=first['count'], out=first['out'], **{'in': first['in']},
                 bank_after=first['bank_after'], hits=chosen['hits'],
                 free_transfers_left=first.get('remaining'),

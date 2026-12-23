@@ -18,13 +18,13 @@ from fpl_model.forecast_review import (STANDARD_MODEL, event_readiness, read_off
                                        review_forecast)
 from fpl_model.label_contracts import utc
 from fpl_model.models.baseline import BaselineConfig
-from fpl_model.model_evolution import EvolutionConfig
+from fpl_model.model_evolution import model_v3
 from fpl_model.my_team import load_profile, save_profile, validate_profile
 from fpl_model.prototype_data import snapshot_paths
 from fpl_model.quick_refresh import (load_current_inputs, refresh_official_data,
                                      select_history_snapshot)
 from fpl_model.readiness import assess_deadline_readiness
-from fpl_model.saved_reports import ASSESSMENT_EVENTS, CANDIDATE_MODEL, model_label, saved_reports
+from fpl_model.saved_reports import ADVICE_MODEL, GAIN_KEPT, model_label, saved_reports
 from fpl_model.sequence_planner import compare_sequences
 from fpl_model.team_import import capture_team, make_draft
 from fpl_model.transfer_planner import forecast_bundle, save_report
@@ -91,12 +91,8 @@ def due(state, now):
     return None
 
 
-def models_for(event):
-    """Standard model always; the candidate only in its assessment rounds."""
-    models = [(STANDARD_MODEL, None)]
-    if event in ASSESSMENT_EVENTS:
-        models.append((CANDIDATE_MODEL, EvolutionConfig(shared_goals=False, minutes_method='minutes_v3')))
-    return models
+# The advice first; the earlier model is saved too, as the protocol's reference.
+MODELS = ((ADVICE_MODEL, model_v3), (STANDARD_MODEL, lambda: None))
 
 
 def current_team(root, data, entry_id, now):
@@ -216,10 +212,10 @@ def run(root, *, entry_id, now=None, force=False, log=print, request_interval=.5
             problem = 'Data er ikke komplette: '+', '.join(readiness['reasons'])
         else:
             events = upcoming[:HORIZON]
-            for family, evolution in models_for(events[0]):
+            for family, evolution in MODELS:
                 bundle = forecast_bundle(data, events, BaselineConfig(), origin_at=_now().isoformat(),
                                          cache_root=root/'artifacts/transfer_forecasts', draws=DRAWS, seed=SEED,
-                                         availability_policy='short_doubt_next_gw', evolution=evolution)
+                                         availability_policy='short_doubt_next_gw', evolution=evolution())
                 report = compare_sequences(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL)
                 report['input_readiness'] = dict(readiness, explicitly_accepted=False)
                 path = save_report(report, root/'artifacts/transfers')
@@ -279,6 +275,7 @@ def briefing(state):
                       f"{_da(main['gain_horizon'], sign=True)} over {span}",
                       f"- Bedre end at beholde i {main['p_beat']*100:.0f} % af scenarierne "
                       f"(typisk {_da(main['gain_p10'], 0, True)} til {_da(main['gain_p90'], 0, True)} point)",
+                      f"- Regn med mindre: i testen holdt cirka {GAIN_KEPT[main['model']]*100:.0f} % af den lovede gevinst",
                       f"- Bank bagefter: £{_da(main['bank_after']/10)}m · {main['free_transfers_left']} gratis tilbage"]
         lines += [f"- Anfører: **{main['captain']}** (vice: {main['vice_captain']})",
                   f"- Bænk: {', '.join(main['bench'])}"]
@@ -287,7 +284,7 @@ def briefing(state):
             view = ('er enig' if same else
                     (f"sælger {', '.join(other['sell'])} og køber {', '.join(other['buy'])}" if other['buy'] else 'beholder holdet')
                     + f", anfører {other['captain']}")
-            lines.append(f"- {model_label(other['model'])} (forsøg) {view}")
+            lines.append(f"- {model_label(other['model'])} (sammenligning) {view}")
         lines.append('')
     team = state['team']
     if team['doubts']:
@@ -298,8 +295,11 @@ def briefing(state):
         if left <= 5:
             lines += [f"**Chips, der udløber:** {', '.join(team['chips']['names'])} skal bruges senest i "
                       f"GW{team['chips']['last_event']} ({left} runde{'r' if left != 1 else ''} tilbage).", '']
+    # One line per round: the advice then given, which was the earlier model before GW17.
+    seen = {(r['event'], r['model']) for r in state['reviews']}
+    advised = {e: ADVICE_MODEL if (e, ADVICE_MODEL) in seen else STANDARD_MODEL for e, _ in seen}
     for r in state['reviews']:
-        if r['model'] == STANDARD_MODEL and r['suggested'] is not None:
+        if r['suggested'] is not None and r['model'] == advised.get(r['event']):
             lines += [f"**GW{r['event']} bagefter:** forslaget gav {r['suggested']:.0f} point mod {r['hold']:.0f} "
                       f"ved at beholde (forventet {_da(r['predicted_gain'], sign=True)}).", '']
     lines.append(f"_Holdet er {team['source']}: bank £{_da(team['bank']/10)}m, {team['free_transfers']} gratis. "

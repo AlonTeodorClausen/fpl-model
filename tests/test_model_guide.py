@@ -31,7 +31,8 @@ def test_model_tab_explains_the_actual_standard_without_refetching(monkeypatch, 
     assert len(loaded) == before
     assert any('Sådan virker modellen' in h.value for h in app.title)
     text = ' '.join(x.value for x in app.markdown)
-    assert 'component_baseline_v1' in text
+    assert 'Mit hold bruger model v3' in text
+    assert any('component_baseline_v1' in c.value for c in app.caption)
     assert 'Officiel FPL API' in text
     assert 'element-summary' in text
     assert 'odds' in text.lower()
@@ -57,7 +58,7 @@ def test_model_tab_identifies_the_version_of_an_open_report(monkeypatch, tmp_pat
     text = ' '.join(x.value for x in app.markdown)
     assert 'component_attacking_odds_v1' in text
     assert 'angreb og forsvar' in text.lower()
-    assert 'Standard på Mit hold' in text
+    assert 'Mit hold bruger model v3' in text
 
 
 def test_guest_can_read_model_explanation_without_shared_data(monkeypatch, tmp_path):
