@@ -1,0 +1,122 @@
+"""Play three finished seasons with each transfer strategy (rules: notes/season_backtest.md)."""
+import argparse
+from concurrent.futures import ProcessPoolExecutor
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import sys
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/'src'))
+sys.path.insert(0, str(ROOT/'scripts'))
+
+from fpl_model.backtest.replay import FIRST_EVENT, HORIZON, LAST_EVENT, play, random_squad
+from fpl_model.backtest.seasons import SEASONS, forecast, load_season, origin_view
+from fpl_model.models.baseline import BaselineConfig
+from season_backtest import MODELS
+
+_season, _setup = {}, {}
+
+
+def season_data(root, season):
+    if season not in _season:
+        _season[season] = load_season(root, season)
+    return _season[season]
+
+
+def forecast_job(task):
+    """Expected points for one deadline and the following rounds, from that deadline's knowledge."""
+    root, season, event, draws = task
+    view = origin_view(season_data(root, season), event)
+    targets = range(event, min(event+HORIZON, LAST_EVENT+1))
+    out = {}
+    for name, evolution in MODELS.items():
+        out[name] = {}
+        for target in targets:
+            sim = forecast(view, target, BaselineConfig(), draws=draws, seed=42, evolution=evolution)
+            out[name][target] = {p['id']: float(v) for p, v in zip(sim.players, sim.points.mean(axis=0))}
+    games = {t: {} for t in targets}
+    for f in view['fixtures']:
+        if f['event'] in games:
+            for team in (f['team_h'], f['team_a']):
+                games[f['event']][team] = games[f['event']].get(team, 0)+1
+    mean = {}
+    for r in view['histories']:
+        mean.setdefault(r['player_id'], []).append(r['total_points'])
+    out['form'] = {t: {p['id']: float(np.mean(mean[p['id']]))*games[t].get(p['team'], 0)
+                       for p in view['players'] if p['id'] in view['usable']} for t in targets}
+    return season, event, view, out
+
+
+def play_job(task):
+    folder, root, season, number = task
+    if season not in _setup:
+        import pickle
+        data = season_data(root, season)
+        views, forecasts = pickle.loads((Path(folder)/f'{season}.pkl').read_bytes())
+        actual = {e: {} for e in range(1, 39)}
+        for (player, event), rows in data['by_round'].items():
+            actual[event][player] = (sum(r['total_points'] for r in rows), sum(r['minutes'] for r in rows))
+        _setup[season] = views, forecasts, actual, data
+    views, forecasts, actual, data = _setup[season]
+    selected = {i: rows[-1]['selected'] for (i, e), rows in data['by_round'].items() if e == FIRST_EVENT}
+    view = dict(views[FIRST_EVENT], players=[p for p in views[FIRST_EVENT]['players'] if p['id'] in selected])
+    squad, bank = random_squad(view, selected, np.random.default_rng([2026, number]))
+    by_model = lambda name: {e: f[name] for e, f in forecasts.items()}
+    result = {'ingen transfers': play(season, squad, bank, views, by_model('v2.1'), actual, transfers=False)}
+    for name in ('form', *MODELS):
+        result[name] = play(season, squad, bank, views, by_model(name), actual)
+    return dict(season=season, squad=number, **result)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--history', type=Path, default=ROOT/'data/historical')
+    parser.add_argument('--output', type=Path, default=ROOT/'artifacts/season_replay')
+    parser.add_argument('--squads', type=int, default=10)
+    parser.add_argument('--draws', type=int, default=500)
+    parser.add_argument('--workers', type=int, default=max(1, (os.cpu_count() or 2)-3))
+    parser.add_argument('--forecasts', type=Path, help='Reuse the forecasts saved in an earlier run folder')
+    args = parser.parse_args(argv)
+    import pickle
+    folder = args.output/datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    folder.mkdir(parents=True)
+    with ProcessPoolExecutor(args.workers) as pool:
+        source = args.forecasts or folder
+        if not args.forecasts:
+            tasks = [(args.history, s, e, args.draws) for s in SEASONS for e in range(FIRST_EVENT, LAST_EVENT+1)]
+            views, forecasts = {s: {} for s in SEASONS}, {s: {} for s in SEASONS}
+            for season, event, view, out in pool.map(forecast_job, tasks):
+                views[season][event] = {k: view[k] for k in ('players', 'usable', 'event')}
+                forecasts[season][event] = out
+            for s in SEASONS:
+                (folder/f'{s}.pkl').write_bytes(pickle.dumps((views[s], forecasts[s])))
+        print('prognoser klar', flush=True)
+        runs = list(pool.map(play_job, [(source, args.history, s, n) for n in range(args.squads) for s in SEASONS]))
+    (folder/'runs.json').write_text(json.dumps(runs))
+    names = [k for k in runs[0] if k not in ('season', 'squad')]
+    print(f"{'point GW5-38':16}"+''.join(f'{s:>10}' for s in SEASONS)+f"{'snit':>10}{'transfers':>11}")
+    for name in names:
+        per = [np.mean([r[name]['total'] for r in runs if r['season'] == s]) for s in SEASONS]
+        count = np.mean([sum(m['count'] for m in r[name]['moves']) for r in runs])
+        print(f'{name:16}'+''.join(f'{v:10.0f}' for v in per)+f'{np.mean(per):10.0f}{count:11.1f}')
+    for a, b in (('v2.1', 'form'), ('v2.1', 'v1'), ('v2.1', 'ingen transfers')):
+        d = [[r[a]['total']-r[b]['total'] for r in runs if r['season'] == s] for s in SEASONS]
+        print(f'{a} minus {b}:', ' '.join(f'{np.mean(x):+.0f}' for x in d), f'| snit {np.mean(d):+.0f}, bedre i {sum(v > 0 for x in d for v in x)} af {len(runs)}')
+    for name in ('form', *MODELS):
+        moves = [m for r in runs for m in r[name]['moves'] if m['event'] <= LAST_EVENT-HORIZON+1 and not m['gone']]
+        print(f'{name}: forventet mod faktisk pr. beslutning over {HORIZON} runder ({len(moves)})')
+        for low, high in ((-99, 2), (2, 4), (4, 6), (6, 10), (10, 99)):
+            part = [m for m in moves if low <= m['expected'] < high]
+            if part:
+                real = [m['realized'] for m in part]
+                print(f'   {low:>4}–{high:<3} n={len(part):4} forventet {np.mean([m["expected"] for m in part]):5.1f}  faktisk {np.mean(real):5.1f}  positiv {np.mean([v > 0 for v in real]):.0%}')
+    print(folder)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

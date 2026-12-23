@@ -50,7 +50,7 @@ Hvordan prognoser og nye modeller vurderes, er fastlagt på forhånd i [evalueri
 - Spilletid er uafhængig mellem spillere. Modellen kender ikke en sammenhængende startellever.
 - Skadesstatus er FPL's officielle chance for næste runde. Senere runder er scenarier, ikke prognoser for raskmelding.
 - Bank, gratis transfers og salgspriser beregnes fra offentlig historik og kontrolleres mod FPL's tal. Stemmer de ikke, bruges listepriser som markerede estimater.
-- De gemte transferforslag har endnu ikke vist en dokumenteret gevinst; se logbogen i evalueringsprotokollen.
+- Transferforslagene er ikke påviseligt bedre end at følge spillernes pointgennemsnit, og den viste gevinst er for høj: omkring 60 % blev til virkelighed i [testen på tre hele sæsoner](notes/season_backtest.md).
 - Bonus er en tilnærmelse, ikke en fuld BPS-beregning.
 - Optimeringen maksimerer forventede point. Den tager ikke højde for rang, ejerskab eller risikovilje.
 
