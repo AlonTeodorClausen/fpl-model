@@ -15,7 +15,7 @@ EXPERIMENTS = [
     dict(name='Minutmodel v2', version='component_minutes_v2', status='Afprøves',
          changes='Kun spilletid: startchance, indhop når spilleren ikke starter og minutter givet rolle '
                  'estimeres hver for sig, nyere kampe vægter mest, hele kampe trækkes for sig.',
-         result='Fastlagt 15. november før evaluering. Afprøves prospektivt på GW12–15.',
+         result='Fastlagt 15. november før evaluering. Afprøves prospektivt på GW17–20.',
          note='minutes_v2.md'),
     dict(name='Defensiv oddsvariant', version='component_defensive_odds_v1', status='Pensioneret',
          changes='Kun clean sheets og indkasserede mål fra odds.',

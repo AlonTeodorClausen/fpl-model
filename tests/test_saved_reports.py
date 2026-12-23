@@ -40,17 +40,17 @@ def test_week_checklist_counts_last_run_before_deadline_per_model():
     from fpl_model.saved_reports import week_checklist
     row = lambda model, event, created: dict(path=Path('x'), model=model, event=event,
                                              deadline_at=None, created_at=created)
-    deadline = '2026-11-27T18:30:00Z'
-    reports = [row('component_baseline_v1', 12, '2026-11-26T10:00:00Z'),
-               row('component_minutes_v2', 12, '2026-11-28T10:00:00Z'),  # after deadline: does not count
+    deadline = '2026-12-26T11:00:00Z'
+    reports = [row('component_baseline_v1', 17, '2026-12-25T10:00:00Z'),
+               row('component_minutes_v2', 17, '2026-12-27T10:00:00Z'),  # after deadline: does not count
                row('component_baseline_v1', 11, '2026-11-20T10:00:00Z')]
-    steps = week_checklist(event=12, deadline_at=deadline, last_finished_event=11, data_ready=True,
+    steps = week_checklist(event=17, deadline_at=deadline, last_finished_event=16, data_ready=True,
                            data_at='i dag', team_ready=True, team_detail='Bank £2,9m',
                            reports=reports, reviewed={10})
     states = {s['title']: s['state'] for s in steps}
     assert states == {'Hent nye data': 'done', 'Opdatér dit hold': 'done',
                       'Gem forslag med standardmodellen': 'done',
-                      'Gem forsøg med minutmodel v2': 'todo', 'Efterkontrol af GW11': 'todo'}
+                      'Gem forsøg med minutmodel v2': 'todo', 'Efterkontrol af GW16': 'todo'}
     gw11 = week_checklist(event=11, deadline_at='2026-11-21T11:00:00Z', last_finished_event=10,
                           data_ready=False, data_at='', team_ready=False, team_detail='',
                           reports=reports, reviewed={10})

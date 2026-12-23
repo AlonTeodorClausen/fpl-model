@@ -26,7 +26,7 @@ make app
 
 2. **Opdatér dit hold.** På **Mit hold**: hent holdet med dit hold-ID, bekræft bank, gratis transfers og transfers allerede foretaget, og tryk **Gem hold**. FPL offentliggør ikke dine præcise salgsværdier, så listepriserne er estimater. Kontrollér salgsværdien for de spillere, du overvejer at sælge.
 3. **Planlæg og sammenlign.** Vælg horisont og tryk **Sammenlign transferforslag**. Resultatet viser den anbefalede handling, den forventede gevinst mod at beholde holdet og opstillingen.
-4. **Gem før deadline.** Den sidste gemte kørsel før deadline er den, der tæller i evalueringen. Under afprøvningen af minutmodel v2 (GW12–15) gemmes også en kørsel med v2 i **Analyse og eksperimenter → Transferlaboratorium**.
+4. **Gem før deadline.** Den sidste gemte kørsel før deadline er den, der tæller i evalueringen. Under afprøvningen af minutmodel v2 (GW17–20) gemmes også en kørsel med v2 i **Analyse og eksperimenter → Transferlaboratorium**.
 5. **Efterkontrollér.** Når runden er færdig og nye data er hentet: **Analyse og eksperimenter → Efter runden** sammenligner den gemte prognose med de faktiske udfald.
 
 ## Modellen kort
@@ -34,7 +34,7 @@ make app
 For hver spiller og kamp estimeres spilletid (start, indhop eller ingen spilletid, og minutter), mål og assists ud fra xG/xA, holdets mål for og imod, clean sheets, bonus og øvrige hændelser. Tusindvis af scenarier giver en pointfordeling for hver spiller og for dit hold. Optimeringen finder de bedste lovlige transfers, opstilling og anfører. Siden **Model** i appen forklarer hvert trin med formler og et regneeksempel.
 
 - **Standardmodellen** (`component_baseline_v1`) bruges på **Mit hold**.
-- **Minutmodel v2** ændrer kun spilletiden og afprøves på GW12–15. Se [specifikation og udviklingskontrol](notes/minutes_v2.md).
+- **Minutmodel v2** ændrer kun spilletiden og afprøves på GW17–20. Se [specifikation og udviklingskontrol](notes/minutes_v2.md).
 - **Odds til angreb og forsvar** kan vælges i Transferlaboratoriet, hvis der er hentet odds.
 - Alle andre forsøg er pensioneret. Se [status for alle modelforsøg](notes/experiments.md).
 

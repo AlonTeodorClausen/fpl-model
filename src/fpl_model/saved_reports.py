@@ -52,7 +52,8 @@ def saved_reports(root, *, standard_only=False):
 
 # Prospective assessment rounds for minutes model v2 (notes/evaluation_protocol.md).
 V2_MODEL = 'component_minutes_v2'
-V2_ASSESSMENT_EVENTS = (12, 13, 14, 15)
+V2_ASSESSMENT_EVENTS = (17, 18, 19, 20)
+V2_WINDOW = f'GW{V2_ASSESSMENT_EVENTS[0]}–{V2_ASSESSMENT_EVENTS[-1]}'
 
 
 def reviewed_events(root):
@@ -105,7 +106,7 @@ def week_checklist(*, event, deadline_at, last_finished_event, data_ready, data_
                           created_at=v2['created_at'] if v2 else None))
     else:
         steps.append(dict(title='Gem forsøg med minutmodel v2', state='skip',
-                          detail=f'Ikke nødvendig i GW{event} · afprøves i GW12–15'))
+                          detail=f'Ikke nødvendig i GW{event} · afprøves i {V2_WINDOW}'))
     if last_finished_event:
         done = last_finished_event in reviewed
         steps.append(dict(title=f'Efterkontrol af GW{last_finished_event}', state='done' if done else 'todo',

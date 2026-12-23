@@ -45,7 +45,7 @@ Detaljer:
 
 ## Evaluering
 
-Prospektivt på GW12–15 mod `component_baseline_v1` efter protokollens kriterier: lavere point-CRPS samlet og lavere minut-MAE for `regular`, uden at nogen blokeringsgrænse overskrides. En retrospektiv kørsel på GW3–10 må kun bruges som kontrol af, at modellen virker teknisk. Den er ikke evidens og må ikke føre til ændringer i tabellen ovenfor.
+Prospektivt på GW17–20 (oprindeligt GW12–15, se ændringer) mod `component_baseline_v1` efter protokollens kriterier: lavere point-CRPS samlet og lavere minut-MAE for `regular`, uden at nogen blokeringsgrænse overskrides. En retrospektiv kørsel på GW3–10 må kun bruges som kontrol af, at modellen virker teknisk. Den er ikke evidens og må ikke føre til ændringer i tabellen ovenfor.
 
 Prognoser med v2 skal gemmes før hver deadline, ligesom med standardmodellen, og med samme seed og antal scenarier.
 
@@ -78,4 +78,6 @@ Alt andet er uændret: tre trin, halveringstid 5, hel kamp trukket for sig, spre
 
 Det simple gennemsnit af tidligere minutter har minut-MAE 15,7 for `regular` på de samme rækker, så v2 slår det stadig ikke for faste spillere. v2 overvurderer nu faste spilleres minutter lidt, hvor v1 undervurderede dem. Point-CRPS for `regular` er næsten uændret. Gevinsten ligger mest hos de øvrige spillere.
 
-Kandidaten er hermed frosset. Den prospektive afprøvning på GW12–15 afgør, om den accepteres.
+Kandidaten er hermed frosset. Den prospektive afprøvning afgør, om den accepteres.
+
+**23. december 2026: afprøvningen flyttet fra GW12–15 til GW17–20.** Der blev ikke gemt prognoser før deadline i GW12–16, hverken med standardmodellen eller v2, så ingen af de runder kan bruges. Modellen og alle parametre er uændrede siden frysningen.

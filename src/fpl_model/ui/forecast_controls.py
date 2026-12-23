@@ -37,6 +37,6 @@ def render_experimental_forecast_controls(data,events,labels,paths,root):
         st.info('Kun spilletiden ændres. Startchance, chance for indhop når spilleren ikke starter, og '
                 'minutter givet rolle estimeres hver for sig. Nyere kampe vægter mest, positionen giver '
                 'udgangspunktet, og hele kampe trækkes for sig, så faste spillere ikke får for få minutter.')
-        st.caption('Fastlagt før evaluering og afprøves på GW12–15 mod standardmodellen. '
+        st.caption('Fastlagt før evaluering og afprøves på GW17–20 mod standardmodellen. '
                    'Se notes/minutes_v2.md.')
     return settings

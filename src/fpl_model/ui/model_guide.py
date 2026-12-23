@@ -120,7 +120,7 @@ def render():
                    'næsten halvdelen af normaltrækkene ligger over 90 og klippes til 90. '
                    'Gennemsnittet bliver derfor omkring 86 minutter. Det passer med, at '
                    'standardmodellen undervurderer faste spilleres minutter med 1–3 minutter i GW8–10.')
-        st.markdown('**Minutmodel v2 (afprøves på GW12–15).** Spilletiden deles i tre trin: '
+        st.markdown('**Minutmodel v2 (afprøves på GW17–20).** Spilletiden deles i tre trin: '
                     'chancen for at starte, chancen for at komme ind *når spilleren ikke starter*, '
                     'og minutter givet rollen. Nyere kampe vægter mest: vægten halveres for hver '
                     '5 kampe bagud. Hvert trin trækkes mod positionens tal fra alle spilleres '
