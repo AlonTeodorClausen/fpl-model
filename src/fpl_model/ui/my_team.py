@@ -318,6 +318,25 @@ def _checklist_inputs(root, fingerprint):
     return saved_reports(root), reviewed_events(root)
 
 
+def _open_latest_suggestion(root, data, now):
+    """Show the coming GW's saved suggestion (usually the autopilot's) without a click."""
+    from fpl_model.saved_reports import latest_for_deadline, saved_reports
+    future=[e for e in data['events'] if utc(e['deadline_time'])>now]
+    if not future:
+        return
+    event=min(future,key=lambda e:e['id'])
+    fingerprint=tuple(sorted((str(p),p.stat().st_mtime_ns) for p in (root/'artifacts/transfers').glob('*/report.json')))
+    row=latest_for_deadline(_saved_reports_cached(str(root),True,fingerprint),event['id'],event['deadline_time'])
+    if row is None:
+        return
+    try:
+        report=json.loads(row['path'].read_text())
+    except (ValueError,OSError):
+        return
+    st.session_state.update(transfer_result=report,transfer_signature=None,
+                            transfer_output=str(row['path'].parent),transfer_auto_opened=report.get('created_at'))
+
+
 def _render_week_checklist(slot, *, root, data, now, readiness, team_ready, team_detail):
     """Mit hold's weekly routine: data, team, saved runs per model, post-round review."""
     from fpl_model.saved_reports import week_checklist
@@ -966,9 +985,14 @@ def render(*, experimental_mode=False):
             finally:
                 if permit is not None:permit.release()
     if not guest:_saved_report_picker(LOCAL_ROOT,state_prefix)
+    if not experimental_mode and not guest and 'transfer_result' not in st.session_state:
+        _open_latest_suggestion(LOCAL_ROOT,data,now)
     if state_prefix+'transfer_result' in st.session_state:
         report=st.session_state[state_prefix+'transfer_result']
         stale=st.session_state.get(state_prefix+'transfer_signature')!=signature
+        if stale and not experimental_mode and st.session_state.get('transfer_auto_opened')==report.get('created_at'):
+            from fpl_model.saved_reports import same_team
+            stale=not same_team(report,profile)
         if decision_slot is not None:
             decision=(sequence_decision(report) if report.get('scope')=='transfer_sequences'
                       else immediate_decision(report))

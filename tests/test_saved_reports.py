@@ -50,7 +50,7 @@ def test_week_checklist_counts_last_run_before_deadline_per_model():
     states = {s['title']: s['state'] for s in steps}
     assert states == {'Hent nye data': 'done', 'Opdatér dit hold': 'done',
                       'Gem forslag med standardmodellen': 'done',
-                      'Gem forsøg med minutmodel v2.1': 'todo', 'Efterkontrol af GW16': 'todo'}
+                      'Gem forsøg med minutmodel v2.1': 'todo', 'Efterkontrol af GW16': 'skip'}
     gw11 = week_checklist(event=11, deadline_at='2026-11-21T11:00:00Z', last_finished_event=10,
                           data_ready=False, data_at='', team_ready=False, team_detail='',
                           reports=reports, reviewed={10})
@@ -67,3 +67,22 @@ def test_checklist_html_marks_states_for_screen_readers():
                                deadline_text='GW12 · deadline')
     assert '1 af 2 klar' in html and '&lt;Hent&gt;' in html
     assert ' · klar' in html and ' · mangler' in html and ' · ikke nødvendig' in html
+
+
+def test_review_step_needs_a_forecast_saved_before_that_deadline():
+    from fpl_model.saved_reports import week_checklist
+    row = dict(path=None, model='component_baseline_v1', event=16, deadline_at='2026-12-19T11:00:00Z',
+               created_at='2026-12-19T10:00:00Z')
+    step = lambda reports: week_checklist(event=17, deadline_at='2026-12-26T11:00:00Z', last_finished_event=16,
+        data_ready=True, data_at='', team_ready=True, team_detail='', reports=reports, reviewed=set())[-1]['state']
+    assert step([row]) == 'todo'
+    assert step([dict(row, created_at='2026-12-19T12:00:00Z')]) == 'skip'
+
+
+def test_same_team_requires_equal_squad_and_economy():
+    from fpl_model.saved_reports import same_team
+    team = dict(players=[dict(player_id=2, selling_price=50), dict(player_id=1, selling_price=40)],
+                bank=3, free_transfers=1, transfers_made=0)
+    assert same_team(dict(profile=team), dict(team, players=team['players'][::-1]))
+    assert not same_team(dict(profile=team), dict(team, bank=4))
+    assert not same_team(dict(profile=team), None)

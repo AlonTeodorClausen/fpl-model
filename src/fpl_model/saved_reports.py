@@ -51,6 +51,21 @@ def saved_reports(root, *, standard_only=False):
     return rows
 
 
+def latest_for_deadline(reports, event, deadline_at, model=STANDARD_MODEL):
+    """The run that counts for a GW so far: the model's last one before the deadline."""
+    rows = [r for r in reports if r['model'] == model and r['event'] == event
+            and _before(r['created_at'], deadline_at)]
+    return max(rows, key=lambda r: r['created_at']) if rows else None
+
+
+def same_team(report, profile):
+    """Whether a saved report was computed for exactly this team and economy."""
+    def key(p):
+        return (sorted((r['player_id'], r['selling_price']) for r in p.get('players', [])),
+                p.get('bank'), p.get('free_transfers'), p.get('transfers_made'))
+    return bool(profile) and key(report.get('profile') or {}) == key(profile)
+
+
 # Prospective assessment rounds for minutes model v2 (notes/evaluation_protocol.md).
 V2_MODEL = 'component_minutes_v2_1'
 V2_ASSESSMENT_EVENTS = (17, 18, 19, 20)
@@ -86,9 +101,7 @@ def week_checklist(*, event, deadline_at, last_finished_event, data_ready, data_
     deadline count, per model, as in the evaluation protocol.
     """
     def saved(model):
-        rows = [r for r in reports if r['model'] == model and r['event'] == event
-                and _before(r['created_at'], deadline_at)]
-        return max(rows, key=lambda r: r['created_at']) if rows else None
+        return latest_for_deadline(reports, event, deadline_at, model)
 
     standard, v2 = saved(STANDARD_MODEL), saved(V2_MODEL)
     steps = [
@@ -110,6 +123,9 @@ def week_checklist(*, event, deadline_at, last_finished_event, data_ready, data_
                           detail=f'Ikke nødvendig i GW{event} · afprøves i {V2_WINDOW}'))
     if last_finished_event:
         done = last_finished_event in reviewed
-        steps.append(dict(title=f'Efterkontrol af GW{last_finished_event}', state='done' if done else 'todo',
-                          detail='Gemt' if done else 'Hent data, og brug Analyse og eksperimenter → Efter runden'))
+        saved_before = any(r['event'] == last_finished_event and r['model'] == STANDARD_MODEL
+                           and _before(r['created_at'], r['deadline_at']) for r in reports)
+        steps.append(dict(title=f'Efterkontrol af GW{last_finished_event}', state='done' if done else 'todo' if saved_before else 'skip',
+                          detail=('Gemt' if done else 'Hent data, og brug Analyse og eksperimenter → Efter runden'
+                                  if saved_before else 'Ingen prognose blev gemt før deadline')))
     return steps
