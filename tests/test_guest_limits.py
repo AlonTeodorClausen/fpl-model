@@ -1,5 +1,6 @@
 """Bound expensive guest actions without changing the local owner's workflow."""
 
+from app_pages import planner_app
 import pytest
 
 
@@ -76,7 +77,7 @@ def test_guest_ui_blocks_repeated_import_before_a_second_network_capture(monkeyp
         raise ValueError('FPL unavailable')
 
     monkeypatch.setattr(importer, 'capture_team', capture)
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py')).run(timeout=30)
+    app = planner_app(str(Path(__file__).resolve().parents[1] / 'app.py')).run(timeout=30)
     next(w for w in app.text_input if w.label == 'Hold-ID eller FPL-link').set_value('3533723')
     next(b for b in app.button if b.label == 'Hent hold fra FPL').click().run(timeout=30)
     next(b for b in app.button if b.label == 'Hent hold fra FPL').click().run(timeout=30)
@@ -104,7 +105,7 @@ def test_guest_ui_blocks_repeated_comparison_before_a_second_forecast(monkeypatc
         return original(*args, **kwargs)
 
     monkeypatch.setattr(ui, 'forecast_bundle', forecast)
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'))
+    app = planner_app(str(Path(__file__).resolve().parents[1] / 'app.py'))
     app.session_state['team_draft'] = profile()
     app.run(timeout=30)
     next(b for b in app.button if b.label == 'Sammenlign transferforslag').click().run(timeout=60)
@@ -120,7 +121,7 @@ def test_guest_ui_excludes_the_largest_simulation_setting(monkeypatch, tmp_path)
 
     setup(monkeypatch, tmp_path)
     monkeypatch.setenv('FPL_PUBLIC_GUEST_MODE', '1')
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py')).run(timeout=30)
+    app = planner_app(str(Path(__file__).resolve().parents[1] / 'app.py')).run(timeout=30)
     choices = next(w for w in app.selectbox if w.label == 'Scenarier').options
     assert choices == ['3000', '1000', '500']
 

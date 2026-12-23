@@ -1,11 +1,12 @@
 """Streamlit smoke test uses synthetic offline data, not local user snapshots."""
+from app_pages import planner_app
 from pathlib import Path
 from streamlit.testing.v1 import AppTest
 from test_prototype import data
 
 
 def open_analysis():
-    app = AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app = planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     next(w for w in app.radio if w.label=='Side').set_value('Analyse og eksperimenter').run(timeout=30)
     return app
 

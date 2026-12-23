@@ -1,3 +1,4 @@
+from app_pages import planner_app
 import copy
 import numpy as np
 import pytest
@@ -94,7 +95,7 @@ def test_app_exposes_explicit_attack_scope_without_network(monkeypatch,tmp_path)
     from fpl_model.my_team import save_profile
     setup(monkeypatch,tmp_path)
     save_profile(profile(),tmp_path/'data/processed/my_team.json')
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run()
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run()
     next(w for w in app.radio if w.label=='Side').set_value('Analyse og eksperimenter')
     app.run(timeout=30)
     next(w for w in app.radio if w.label=='Analysevisning').set_value('Transferlaboratorium').run(timeout=30)
@@ -104,6 +105,6 @@ def test_app_exposes_explicit_attack_scope_without_network(monkeypatch,tmp_path)
     next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run(timeout=60)
     assert not app.exception
     report=app.session_state['lab_transfer_result']
-    assert report['forecast']['model_version']=='component_attacking_odds_v1'
+    assert report['forecast']['model_version'].split('__')[0]=='component_attacking_odds_v1'
     assert report['odds_coverage'][5]['usable']==0
     assert any('assistrater' in info.value for info in app.info)

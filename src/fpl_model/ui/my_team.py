@@ -365,9 +365,11 @@ def render(*, experimental_mode=False):
     st.session_state['_editor_key_prefix']=state_prefix
     guest=guest_mode()
     st.html('<div class="lab-kicker">FPL LAB · HOLDPLANLÆGGER</div>')
-    st.title('Transferlaboratorium' if experimental_mode else 'Mit hold · næste træk')
+    st.title('Transferlaboratorium' if experimental_mode else 'Mit hold · næste træk' if guest else 'Justér')
     if not experimental_mode:
-        st.caption('Prognoser fra model v3')
+        st.caption('Prognoser fra model v3' if guest else
+                   'Brug siden, hvis du har lavet en transfer, autopiloten ikke kender, eller vil prøve noget selv. '
+                   'Et nyt forslag herfra erstatter det på Mit hold.')
     player_detail_slot=st.container()
     if guest:
         st.caption('Dit hold gemmes kun i denne session. Download det for at beholde det.')
@@ -743,7 +745,8 @@ def render(*, experimental_mode=False):
     available=1
     while available<4 and start+available in future:
         available+=1
-    horizon=st.selectbox('Horisont (GWs)',list(range(1,available+1)))
+    # Same look-ahead as the autopilot, so a click here does not replace its plan with a shorter one.
+    horizon=st.selectbox('Horisont (GWs)',list(range(1,available+1)),index=available-1)
     events=list(range(start,start+horizon))
     st.caption('Standard: vi kan vente med transfers til en senere runde. Ingen pointfradrag. Flere valg nedenfor.')
     with st.expander('Tilpas transferplan, chips og antagelser', expanded=experimental_mode):
@@ -842,6 +845,9 @@ def render(*, experimental_mode=False):
             st.session_state[state_prefix+'forecast_bundle']=bundle
         return bundle,origin,odds,set_piece_source
 
+    # Before the player card, so it shows the saved numbers instead of a new calculation.
+    if not experimental_mode and not guest and 'transfer_result' not in st.session_state:
+        _open_latest_suggestion(LOCAL_ROOT,data,now)
     active_report=st.session_state.get(state_prefix+'transfer_result')
     report_ids=({player_id for plan in active_report['packages']
                  for lineup in plan.get('lineups',{}).values()
@@ -867,7 +873,9 @@ def render(*, experimental_mode=False):
                         forecast_root=(guest_root() if guest else LOCAL_ROOT)/'artifacts/transfer_forecasts'
                         bundle=bundle_for_report(active_report,
                             st.session_state.get(state_prefix+'forecast_bundle'),forecast_root)
-                        detail_event=start if start in bundle['rows'] else min(bundle['rows'])
+                        asked=st.query_params.get('gw','')
+                        asked=int(asked) if asked.isascii() and asked.isdecimal() and len(asked)<3 else None
+                        detail_event=next((e for e in (asked,start) if e in bundle['rows']),min(bundle['rows']))
                     else:
                         bundle,_,_,_=current_bundle(status)
                         detail_event=start
@@ -985,8 +993,6 @@ def render(*, experimental_mode=False):
             finally:
                 if permit is not None:permit.release()
     if not guest:_saved_report_picker(LOCAL_ROOT,state_prefix)
-    if not experimental_mode and not guest and 'transfer_result' not in st.session_state:
-        _open_latest_suggestion(LOCAL_ROOT,data,now)
     if state_prefix+'transfer_result' in st.session_state:
         report=st.session_state[state_prefix+'transfer_result']
         stale=st.session_state.get(state_prefix+'transfer_signature')!=signature

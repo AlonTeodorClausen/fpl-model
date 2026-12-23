@@ -1,3 +1,4 @@
+from app_pages import planner_app
 import importlib.util
 import json
 from pathlib import Path
@@ -26,7 +27,7 @@ def test_app_keeps_standard_default_and_minutes_v2_has_no_implicit_odds(monkeypa
     from fpl_model.my_team import save_profile
     from test_my_team import profile
     save_profile(profile(),tmp_path/'data/processed/my_team.json')
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     next(w for w in app.radio if w.label=='Side').set_value('Analyse og eksperimenter')
     app.run(timeout=30)
     next(w for w in app.radio if w.label=='Analysevisning').set_value('Transferlaboratorium').run(timeout=30)

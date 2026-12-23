@@ -1,4 +1,5 @@
 """Latest local selection uses real verified captures without network requests."""
+from app_pages import planner_app
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -20,7 +21,7 @@ def local_app(monkeypatch,tmp_path):
             return datetime(2026,10,17,12,tzinfo=timezone.utc)
     monkeypatch.setattr(ui,'datetime',Clock)
     st.cache_data.clear()
-    return AppTest.from_file(APP).run(timeout=30)
+    return planner_app(APP).run(timeout=30)
 
 
 def test_latest_context_uses_earlier_complete_history_with_distinct_times(monkeypatch,tmp_path):

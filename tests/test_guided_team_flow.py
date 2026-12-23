@@ -1,4 +1,5 @@
 """A guest must never inherit another visitor's team or saved strategy."""
+from app_pages import planner_app
 from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
@@ -21,8 +22,8 @@ def test_guest_starts_with_own_empty_team_and_no_shared_files(monkeypatch, tmp_p
     report.parent.mkdir(parents=True)
     report.write_text('{}')
 
-    first = AppTest.from_file(APP).run(timeout=30)
-    second = AppTest.from_file(APP).run(timeout=30)
+    first = planner_app(APP).run(timeout=30)
+    second = planner_app(APP).run(timeout=30)
     assert not first.exception and not second.exception
     assert next(w for w in first.number_input if w.label == 'Bank (£m)').value is None
     assert next(w for w in second.number_input if w.label == 'Bank (£m)').value is None
@@ -41,21 +42,21 @@ def test_guest_save_is_session_only_and_profile_can_be_exported(monkeypatch, tmp
     shared = tmp_path / 'data/processed/my_team.json'
     old = profile()
     save_profile(old, shared)
-    app = AppTest.from_file(APP).run(timeout=30)
+    app = planner_app(APP).run(timeout=30)
     app.session_state['team_draft'] = dict(old, bank=20)
     app.run(timeout=30)
     next(b for b in app.button if b.label == 'Gem hold').click().run(timeout=30)
     assert not app.exception
     assert load_profile(shared)['bank'] == old['bank']
     assert app.session_state['team_draft']['bank'] == 20
-    other = AppTest.from_file(APP).run(timeout=30)
+    other = planner_app(APP).run(timeout=30)
     assert next(w for w in other.number_input if w.label == 'Bank (£m)').value is None
 
 
 def test_guest_strategy_stays_in_session_and_private_cache(monkeypatch, tmp_path):
     setup(monkeypatch, tmp_path)
     monkeypatch.setenv('FPL_PUBLIC_GUEST_MODE', '1')
-    app = AppTest.from_file(APP)
+    app = planner_app(APP)
     app.session_state['team_draft'] = profile()
     app.run(timeout=30)
     next(b for b in app.button if b.label == 'Sammenlign transferforslag').click().run(timeout=60)
@@ -64,7 +65,7 @@ def test_guest_strategy_stays_in_session_and_private_cache(monkeypatch, tmp_path
     assert not list((tmp_path / 'artifacts/transfers').glob('*/report.json'))
     assert not (tmp_path / 'artifacts/transfer_forecasts').exists()
     assert Path(app.session_state['_guest_temp_directory'].name).is_dir()
-    other = AppTest.from_file(APP).run(timeout=30)
+    other = planner_app(APP).run(timeout=30)
     assert 'transfer_result' not in other.session_state
 
 
@@ -72,7 +73,7 @@ def test_main_page_shows_one_recommendation_but_keeps_strategy_details(monkeypat
     setup(monkeypatch, tmp_path)
     from fpl_model.my_team import save_profile
     save_profile(profile(), tmp_path / 'data/processed/my_team.json')
-    app = AppTest.from_file(APP).run(timeout=30)
+    app = planner_app(APP).run(timeout=30)
     next(b for b in app.button if b.label == 'Sammenlign transferforslag').click().run(timeout=60)
     assert not app.exception
     assert not any('Strategi uge for uge' in s.value for s in app.subheader)
@@ -94,7 +95,7 @@ def test_guest_team_import_captures_outside_shared_raw_data(monkeypatch, tmp_pat
         raise ValueError('Import unavailable in offline test')
 
     monkeypatch.setattr(importer, 'capture_team', capture)
-    app = AppTest.from_file(APP).run(timeout=30)
+    app = planner_app(APP).run(timeout=30)
     next(w for w in app.text_input if w.label == 'Hold-ID eller FPL-link').set_value('3533723')
     next(b for b in app.button if b.label == 'Hent hold fra FPL').click().run(timeout=30)
     assert not app.exception and len(captured_roots) == 1
@@ -110,7 +111,7 @@ def test_guest_requires_an_explicit_active_publication(monkeypatch, tmp_path):
         raise ValueError('No active public data publication')
 
     monkeypatch.setattr(ui, 'read_active_public_data', absent)
-    app = AppTest.from_file(APP).run(timeout=30)
+    app = planner_app(APP).run(timeout=30)
     assert not app.exception
     assert any('publiceret' in e.value for e in app.error)
     assert not any(b.label == 'Sammenlign transferforslag' for b in app.button)
@@ -133,14 +134,14 @@ def test_guest_uses_pinned_context_instead_of_newest_raw_snapshot(monkeypatch, t
         return original(path, **kwargs)
 
     monkeypatch.setattr(source, 'load_data', load)
-    app = AppTest.from_file(APP).run(timeout=30)
+    app = planner_app(APP).run(timeout=30)
     assert not app.exception and seen == [selected]
     assert not any('published-version' in c.value for c in app.caption)
 
 
 def test_guided_homepage_shows_import_and_clear_decision_before_details(monkeypatch, tmp_path):
     setup(monkeypatch, tmp_path)
-    app = AppTest.from_file(APP).run(timeout=30)
+    app = planner_app(APP).run(timeout=30)
     assert not app.exception
     labels = [s.value for s in app.subheader]
     assert any('1. Dit hold' in label for label in labels)

@@ -1,3 +1,4 @@
+from app_pages import planner_app
 from pathlib import Path
 from streamlit.testing.v1 import AppTest
 import streamlit as st
@@ -36,7 +37,7 @@ def test_new_context_only_snapshot_is_default(monkeypatch,tmp_path):
     (new/'manifest.json').write_text(json.dumps({'files':[
         {'source':'fpl_api','outcome':'success','relative_path':'raw/fpl_api/bootstrap_static.json'}]}))
     monkeypatch.setattr(source,'snapshot_paths',lambda root:[new,old])
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.exception
     assert any('Kontekst: new-context' in c.value for c in app.code)
     assert not any(s.label=='Officielt datagrundlag' for s in app.selectbox)
@@ -59,7 +60,7 @@ def test_selected_incomplete_context_recovers_to_usable_snapshot(monkeypatch,tmp
             raise ValueError('History source is incomplete; select a complete full-pool capture')
         return data
     monkeypatch.setattr(ui,'_load_data',load)
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.error and not app.exception
     assert any('Kontekst: snapshot' in c.value for c in app.code)
     assert any('History source is incomplete' in w.value for w in app.warning)
@@ -91,7 +92,7 @@ def test_explicit_refresh_button_selects_new_context_and_displays_separate_histo
             coverage=dict(base.get('coverage') or {},history_refresh_required=False,
                           new_player_ids_without_history=[],newly_finished_fixture_ids=[]))
     monkeypatch.setattr(refresh,'load_current_inputs',composite)
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.exception and calls==[]
     next(b for b in app.button if b.label=='Hent seneste data').click().run(timeout=30)
     assert not app.exception and calls==['2026-2027']
@@ -107,7 +108,7 @@ def test_my_team_shows_deadline_readiness_and_review_lives_in_analysis(monkeypat
     data['as_of_at']=datetime.now(timezone.utc).isoformat()
     data['input_sources']=dict(history=dict(snapshot_id='h',available_at=data['as_of_at']),
                                official_context=dict(snapshot_id='c',available_at=data['as_of_at']))
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.exception
     assert any('Klar til GW' in x.value for x in app.success)
     assert not any('Efter runden' in e.label for e in app.expander)
@@ -127,7 +128,7 @@ def test_incomplete_history_needs_opt_in_and_saved_report_records_it(monkeypatch
     data['coverage']=dict(history_refresh_required=True,missing_response_players=[1],
                           quarantined_rows=0,newly_finished_fixture_ids=[],
                           newly_started_fixture_ids=[],revised_result_fixture_ids=[])
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.exception
     action=next(b for b in app.button if b.label=='Sammenlign transferforslag')
     assert action.disabled
@@ -158,7 +159,7 @@ def test_quarantine_scope_is_visible_and_identity_conflicts_block_opt_in(monkeyp
     data['coverage']=dict(data.get('coverage') or {},quarantined_rows=2)
     data['quarantine']=[dict(requested_player_id=1,reasons=['fixture_not_started']),
                         dict(requested_player_id=2,reasons=['unknown_fixture_team_id'])]
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.exception
     assert any('identitet' in e.value.lower() for e in app.error)
     assert not any('ufuldstændige data (foreløbig)' in c.label.lower() for c in app.checkbox)
@@ -172,7 +173,7 @@ def test_provisional_quarantine_count_and_reason_are_visible(monkeypatch,tmp_pat
     data['coverage']=dict(data.get('coverage') or {},quarantined_rows=2)
     data['quarantine']=[dict(requested_player_id=1,reasons=['fixture_not_started']),
                         dict(requested_player_id=2,reasons=['fixture_not_started'])]
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.exception
     assert any('2 historikrækker i karantæne' in w.value for w in app.warning)
     assert any('Kampens officielle status' in x.value for x in app.caption)
@@ -190,7 +191,7 @@ def test_saved_proposal_can_be_opened_without_a_future_deadline(monkeypatch,tmp_
     report=compare_packages(forecast,profile(),max_transfers=0)
     save_report(report,tmp_path/'artifacts/transfers')
     data['events']=[dict(event,deadline_time='2020-01-01T10:00:00Z') for event in data['events']]
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.exception
     assert any(e.label=='Åbn tidligere transferforslag' for e in app.expander)
     next(b for b in app.button if b.label=='Åbn gemt sammenligning').click().run(timeout=30)
@@ -207,7 +208,7 @@ def test_main_page_uses_readable_dates_and_keeps_technical_ids_in_details(monkey
     data['as_of_at']=datetime.now(timezone.utc).isoformat()
     data['input_sources']=dict(history=dict(snapshot_id='h',available_at=data['as_of_at']),
                                official_context=dict(snapshot_id='c',available_at=data['as_of_at']))
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.exception
     assert any('dansk tid' in x.value for x in app.success)
     assert not any('snapshot' in x.value.lower() for x in app.success)
@@ -218,7 +219,7 @@ def test_main_page_uses_readable_dates_and_keeps_technical_ids_in_details(monkey
 
 def test_experimental_odds_model_shows_fallback_coverage_before_planning(monkeypatch,tmp_path):
     setup(monkeypatch,tmp_path)
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     next(r for r in app.radio if r.label=='Side').set_value('Analyse og eksperimenter').run(timeout=30)
     next(r for r in app.radio if r.label=='Analysevisning').set_value('Transferlaboratorium').run(timeout=30)
     next(w for w in app.selectbox if w.label=='Prognosemodel').set_value(
@@ -234,7 +235,7 @@ def test_finished_fixture_requires_explicit_provisional_choice_before_plan(monke
     d=source.load_data(None)
     d['coverage']=dict(d.get('coverage') or {},history_refresh_required=True,
                        newly_finished_fixture_ids=[12],new_player_ids_without_history=[])
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.exception
     assert any('ufuldstændig' in w.value.lower() or 'ufuldstændige' in w.value.lower()
                for w in app.warning)
@@ -258,22 +259,22 @@ def test_full_history_can_be_started_explicitly_from_page_after_match(monkeypatc
         kwargs['progress'](dict(completed=1,total=1,player_id=1,status='success'))
         return new
     monkeypatch.setattr(capture,'capture_all_players',full)
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.exception and calls==[]
     next(b for b in app.button if b.label=='Hent fuld spillerhistorik').click().run(timeout=30)
     assert not app.exception and calls==['2026-2027']
     assert any('Kontekst: complete-history' in c.value for c in app.code)
 
 
-def test_my_team_is_default_and_can_save_reload_and_compare(monkeypatch,tmp_path):
+def test_planner_can_save_reload_and_compare(monkeypatch,tmp_path):
     import importlib.util
     assert importlib.util.find_spec('fpl_model.ui'), 'new app flow missing'
     ui=setup(monkeypatch,tmp_path)
     from fpl_model.my_team import save_profile
     save_profile(profile(),tmp_path/'data/processed/my_team.json')
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.exception
-    assert 'Mit hold' in app.title[0].value
+    assert app.title[0].value=='Justér'
     assert next(w for w in app.number_input if w.label=='Bank (£m)').value==1.0
     next(w for w in app.number_input if w.label=='Bank (£m)').set_value(2.0)
     next(b for b in app.button if b.label=='Gem hold').click().run()
@@ -290,7 +291,7 @@ def test_my_team_is_default_and_can_save_reload_and_compare(monkeypatch,tmp_path
 
 def test_first_time_planning_keeps_horizon_visible_and_advanced_options_closed(monkeypatch,tmp_path):
     setup(monkeypatch,tmp_path)
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.exception
     assert any(w.label=='Horisont (GWs)' for w in app.selectbox)
     advanced=next(e for e in app.expander if e.label=='Tilpas transferplan, chips og antagelser')
@@ -303,7 +304,7 @@ def test_loaded_team_keeps_bank_visible_and_player_price_editor_collapsed(monkey
     setup(monkeypatch,tmp_path)
     from fpl_model.my_team import save_profile
     save_profile(profile(),tmp_path/'data/processed/my_team.json')
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.exception
     assert next(w for w in app.number_input if w.label=='Bank (£m)').value==1.0
     editor=next(e for e in app.expander if e.label=='Ret spillere og salgsværdier')
@@ -316,7 +317,7 @@ def test_team_and_result_default_to_list_with_optional_pitch(monkeypatch,tmp_pat
     setup(monkeypatch,tmp_path)
     from fpl_model.my_team import save_profile
     save_profile(profile(),tmp_path/'data/processed/my_team.json')
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     squad=next(r for r in app.radio if r.label=='Holdvisning')
     assert squad.value=='Liste' and squad.options==['Liste','Bane']
     squad.set_value('Bane').run(timeout=30)
@@ -357,7 +358,7 @@ def test_clickable_owned_player_opens_projection_without_running_optimizer(monke
     monkeypatch.setattr(ui,'forecast_bundle',fake_forecast)
     monkeypatch.setattr(ui,'compare_packages',lambda *a,**k:(_ for _ in ()).throw(
         AssertionError('Player view must not run transfer optimization')))
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py'))
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py'))
     app.query_params['player_id']='1'
     app.run(timeout=30)
     assert not app.exception and len(calls)==1
@@ -387,7 +388,7 @@ def test_opened_saved_proposal_player_uses_saved_forecast_without_recalculation(
     save_report(report,tmp_path/'artifacts/transfers')
     monkeypatch.setattr(ui,'forecast_bundle',lambda *a,**k:(_ for _ in ()).throw(
         AssertionError('A saved forecast must not be recomputed')))
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     next(b for b in app.button if b.label=='Åbn gemt sammenligning').click().run(timeout=30)
     app.query_params['player_id']='1'
     app.run(timeout=30)
@@ -413,7 +414,7 @@ def test_immediate_report_opens_its_recommended_package_not_hold(monkeypatch,tmp
         report['packages'][1]['objective']=report['packages'][0]['objective']+10
         return report
     monkeypatch.setattr(ui,'compare_packages',recommend_transfer)
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     next(w for w in app.selectbox if w.label=='Planlægning').set_value('Alle transfers nu').run(timeout=30)
     next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run(timeout=60)
     assert not app.exception
@@ -434,7 +435,7 @@ def test_incoming_player_on_saved_lineup_opens_that_reports_projection(monkeypat
     save_report(report,tmp_path/'artifacts/transfers')
     monkeypatch.setattr(ui,'forecast_bundle',lambda *a,**k:(_ for _ in ()).throw(
         AssertionError('The saved report must not trigger a new simulation')))
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     next(b for b in app.button if b.label=='Åbn gemt sammenligning').click().run(timeout=30)
     app.query_params['player_id']=str(incoming)
     app.run(timeout=30)
@@ -450,7 +451,7 @@ def test_empty_profile_cannot_silently_assume_money_or_fetch(monkeypatch,tmp_pat
     import requests
     def forbidden(*a,**k):raise AssertionError('No automatic network')
     monkeypatch.setattr(requests.sessions.Session,'request',forbidden)
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.exception
     assert next(w for w in app.number_input if w.label=='Bank (£m)').value is None
     next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run()
@@ -462,7 +463,7 @@ def test_changing_player_clears_previous_owners_sale_value(monkeypatch,tmp_path)
     setup(monkeypatch,tmp_path)
     from fpl_model.my_team import save_profile
     save_profile(profile(),tmp_path/'data/processed/my_team.json')
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     next(w for w in app.selectbox if w.label=='Målmand 1').set_value(3).run()
     assert next(w for w in app.number_input if w.label=='Salgsværdi målmand 1 (£m)').value is None
 
@@ -472,7 +473,7 @@ def test_reload_and_example_replace_existing_widget_values(monkeypatch,tmp_path)
     from fpl_model.my_team import save_profile
     p=profile();save_profile(p,tmp_path/'data/processed/my_team.json')
     monkeypatch.setattr(ui,'EXAMPLE_NAMES',[f'P{r["player_id"]}' for r in p['players']])
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     next(w for w in app.number_input if w.label=='Bank (£m)').set_value(9.0).run()
     next(b for b in app.button if b.label=='Genindlæs gemt hold').click().run()
     assert next(w for w in app.number_input if w.label=='Bank (£m)').value==1.0
@@ -489,7 +490,7 @@ def test_previous_season_profile_cannot_be_reinterpreted_as_current(monkeypatch,
     from fpl_model.my_team import save_profile,load_profile
     p=profile();p['season']='2025-2026';path=tmp_path/'data/processed/my_team.json'
     save_profile(p,path)
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     next(b for b in app.button if b.label=='Gem hold').click().run()
     assert load_profile(path)['season']=='2025-2026'
     next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run()
@@ -500,7 +501,7 @@ def test_sequence_flow_and_injury_sensitivity_are_saved(monkeypatch,tmp_path):
     setup(monkeypatch,tmp_path)
     from fpl_model.my_team import save_profile
     save_profile(profile(),tmp_path/'data/processed/my_team.json')
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert any(w.label=='Planlægning' for w in app.selectbox),'sequence UI missing'
     assert next(w for w in app.selectbox if w.label=='Planlægning').value=='Transfers uge for uge'
     next(w for w in app.selectbox if w.label=='Horisont (GWs)').set_value(2).run()
@@ -522,7 +523,7 @@ def test_future_doubt_scenario_is_visible_and_saved(monkeypatch,tmp_path):
     d=source.load_data(None)
     d['players'][0].update(status='d',chance_of_playing_next_round=75)
     save_profile(profile(),tmp_path/'data/processed/my_team.json')
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     next(w for w in app.selectbox if w.label=='Horisont (GWs)').set_value(2).run()
     policy=next(w for w in app.selectbox if w.label=='Tilgængelighed i senere GWs')
     assert policy.value=='short_doubt_next_gw'
@@ -548,7 +549,7 @@ def test_normal_selection_ignores_stale_session_and_follows_new_local_capture(mo
     old=tmp_path/'snapshot';new=tmp_path/'new-context'
     available=[old]
     monkeypatch.setattr(source,'snapshot_paths',lambda root:list(reversed(available)))
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py'))
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py'))
     app.session_state['official_snapshot_choice']=old
     app.run(timeout=30)
     next(w for w in app.number_input if w.label=='Bank (£m)').set_value(2.0).run(timeout=30)
@@ -567,7 +568,7 @@ def test_historical_selection_stays_pinned_when_new_local_data_arrives(monkeypat
     old=tmp_path/'snapshot';new=tmp_path/'new-context';later=tmp_path/'later-context'
     available=[new,old]
     monkeypatch.setattr(source,'snapshot_paths',lambda root:list(available))
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     next(c for c in app.checkbox if c.label=='Brug historisk datagrundlag').check().run(timeout=30)
     next(s for s in app.selectbox if s.label=='Historisk datagrundlag').set_value(old).run(timeout=30)
     available.insert(0,later)
@@ -590,7 +591,7 @@ def test_unusable_historical_selection_shows_error_without_switching(monkeypatch
         if Path(path)==old:raise ValueError('Unsupported squad rules in snapshot')
         return data
     monkeypatch.setattr(ui,'_load_data',load)
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     next(c for c in app.checkbox if c.label=='Brug historisk datagrundlag').check().run(timeout=30)
     next(s for s in app.selectbox if s.label=='Historisk datagrundlag').set_value(old).run(timeout=30)
     assert not app.exception
@@ -613,7 +614,7 @@ def test_new_local_price_preserves_unsaved_bank_squad_and_chips(monkeypatch,tmp_
     fresh['players'][1]['now_cost']=39
     monkeypatch.setattr(source,'snapshot_paths',lambda root:list(reversed(available)))
     monkeypatch.setattr(source,'load_data',lambda path,**kwargs:fresh if Path(path)==new else original)
-    app=AppTest.from_file(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
+    app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     next(w for w in app.number_input if w.label=='Bank (£m)').set_value(2.0).run(timeout=30)
     next(s for s in app.selectbox if s.key=='owned_chip_first_wildcard').set_value('available').run(timeout=30)
     player=next(s for s in app.selectbox if s.key=='owned_id_0')
@@ -633,11 +634,11 @@ def test_mit_hold_opens_the_saved_suggestion_for_the_coming_round(monkeypatch,tm
     from test_my_team import profile
     setup(monkeypatch,tmp_path);save_profile(profile(),tmp_path/'data/processed/my_team.json')
     script=str(Path(__file__).resolve().parents[1]/'app.py')
-    app=AppTest.from_file(script).run(timeout=30)
+    app=planner_app(script).run(timeout=30)
     assert 'transfer_result' not in app.session_state
     next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run(timeout=60)
     created=app.session_state['transfer_result']['created_at']
-    fresh=AppTest.from_file(script).run(timeout=30)
+    fresh=planner_app(script).run(timeout=30)
     assert not fresh.exception
     assert fresh.session_state['transfer_result']['created_at']==created
     assert not any('Viser en gemt beregning' in w.value for w in fresh.warning)
