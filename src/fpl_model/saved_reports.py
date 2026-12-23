@@ -13,6 +13,7 @@ MODEL_LABELS = {
     STANDARD_MODEL: 'Standardmodel',
     'component_minutes_v2': 'Minutmodel v2 (første udgave)',
     'component_minutes_v2_1': 'Minutmodel v2.1',
+    'component_v3': 'Model v3',
     'component_attacking_odds_v1': 'Odds til angreb og forsvar',
 }
 
@@ -66,10 +67,10 @@ def same_team(report, profile):
     return bool(profile) and key(report.get('profile') or {}) == key(profile)
 
 
-# Prospective assessment rounds for minutes model v2 (notes/evaluation_protocol.md).
-V2_MODEL = 'component_minutes_v2_1'
-V2_ASSESSMENT_EVENTS = (17, 18, 19, 20)
-V2_WINDOW = f'GW{V2_ASSESSMENT_EVENTS[0]}–{V2_ASSESSMENT_EVENTS[-1]}'
+# Prospective assessment rounds for the candidate model (notes/evaluation_protocol.md).
+CANDIDATE_MODEL = 'component_v3'
+ASSESSMENT_EVENTS = (17, 18, 19, 20)
+ASSESSMENT_WINDOW = f'GW{ASSESSMENT_EVENTS[0]}–{ASSESSMENT_EVENTS[-1]}'
 
 
 def reviewed_events(root):
@@ -103,7 +104,7 @@ def week_checklist(*, event, deadline_at, last_finished_event, data_ready, data_
     def saved(model):
         return latest_for_deadline(reports, event, deadline_at, model)
 
-    standard, v2 = saved(STANDARD_MODEL), saved(V2_MODEL)
+    standard, candidate = saved(STANDARD_MODEL), saved(CANDIDATE_MODEL)
     steps = [
         dict(title='Hent nye data', state='done' if data_ready else 'todo',
              detail=f'Hentet {data_at}' if data_ready else 'Brug «Hent seneste data» nedenfor'),
@@ -114,13 +115,13 @@ def week_checklist(*, event, deadline_at, last_finished_event, data_ready, data_
                      'Den sidste kørsel før deadline tæller'),
              created_at=standard['created_at'] if standard else None),
     ]
-    if event in V2_ASSESSMENT_EVENTS:
-        steps.append(dict(title='Gem forsøg med minutmodel v2.1', state='done' if v2 else 'todo',
-                          detail=('Gemt' if v2 else 'Analyse og eksperimenter → Transferlaboratorium → Minutmodel v2.1'),
-                          created_at=v2['created_at'] if v2 else None))
+    if event in ASSESSMENT_EVENTS:
+        steps.append(dict(title='Gem forsøg med model v3', state='done' if candidate else 'todo',
+                          detail=('Gemt' if candidate else 'Analyse og eksperimenter → Transferlaboratorium → Model v3'),
+                          created_at=candidate['created_at'] if candidate else None))
     else:
-        steps.append(dict(title='Gem forsøg med minutmodel v2.1', state='skip',
-                          detail=f'Ikke nødvendig i GW{event} · afprøves i {V2_WINDOW}'))
+        steps.append(dict(title='Gem forsøg med model v3', state='skip',
+                          detail=f'Ikke nødvendig i GW{event} · afprøves i {ASSESSMENT_WINDOW}'))
     if last_finished_event:
         done = last_finished_event in reviewed
         saved_before = any(r['event'] == last_finished_event and r['model'] == STANDARD_MODEL

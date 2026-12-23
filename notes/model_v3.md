@@ -40,3 +40,35 @@ Kørt én gang, med 20 hold og ellers samme regler som i [testen på hele sæson
 **Transferrådet består, hvis** v3 med tålmodighed 4 giver flere point end "simpel form" i snit og for mere end halvdelen af holdene. Er 95 %-intervallet over 0, kaldes det dokumenteret, ellers kun en indikation.
 
 Sekundært rapporteres v3 uden tålmodighed og simpel form med samme tålmodighed, så det kan ses, hvad der skyldes prognosen, og hvad der skyldes tålmodigheden.
+
+## Resultat på 2025/26, kørt én gang 23. december 2026
+
+**Prognosen: bestået på alle fire krav** (`artifacts/season_backtest/20261223T125239Z`, GW4–38, 1.000 scenarier).
+
+| | v1 | v2.1 | v3 | Krav |
+|---|---:|---:|---:|---|
+| Point-CRPS, alle | 0,718 | 0,692 | **0,651** | under v2.1 ✓ |
+| Minut-MAE, faste | 23,6 | 20,8 | **19,8** | under v2.1 ✓ |
+| Minutbias, faste | +2,6 | +5,6 | **+0,5** | under 3 ✓ |
+| 80 %-dækning, faste | 0,83 | 0,82 | **0,84** | 0,70–0,90 ✓ |
+| Point-MAE, alle | 1,142 | 1,058 | **0,993** | (simpelt gennemsnit: 1,101) |
+
+v3 har lavere point-CRPS end v1 i 35 af 35 runder og end v2.1 i 34 af 35.
+
+**Transferrådet: bestået, men kun som indikation** (`artifacts/season_replay/20261223T125240Z`, 20 hold).
+
+| Strategi | Point GW5–38 |
+|---|---:|
+| Ingen transfers | 1586 |
+| Simpel form | 1819 |
+| Simpel form med tålmodighed 4 | 1844 |
+| v2.1 | 1817 |
+| v3 uden tålmodighed | 1854 |
+| v3 med tålmodighed 4 | 1847 |
+
+- **Primært:** v3 med tålmodighed minus simpel form: +28 (95 % −102 til +183), bedst for 15 af 20 hold. Intervallet dækker 0, så fordelen er ikke dokumenteret.
+- **Tålmodighed virkede ikke:** −7 mod v3 uden. De +76 fra udviklingen var tilfældige eller særlige for de to sæsoner. Den bygges derfor ikke ind i appen.
+- Med samme tålmodighed er forskellen mellem v3 og simpel form kun +3.
+- Lovet gevinst bliver stadig ikke fuldt til virkelighed: 7,7 forventet mod 4,2 faktisk pr. beslutning (55 %) i 2025/26. På udviklingssæsonerne var det cirka 90 %.
+
+**Hvad testen ikke kan:** én sæson med samme kampe for alle hold giver et interval på omkring ±140 point. En reel fordel på 30–50 point om året kan ikke bevises med tre sæsoner. Prognosekvaliteten kan måles præcist, sæsonpoint kan ikke.

@@ -42,7 +42,7 @@ def test_week_checklist_counts_last_run_before_deadline_per_model():
                                              deadline_at=None, created_at=created)
     deadline = '2026-12-26T11:00:00Z'
     reports = [row('component_baseline_v1', 17, '2026-12-25T10:00:00Z'),
-               row('component_minutes_v2_1', 17, '2026-12-27T10:00:00Z'),  # after deadline: does not count
+               row('component_v3', 17, '2026-12-27T10:00:00Z'),  # after deadline: does not count
                row('component_baseline_v1', 11, '2026-11-20T10:00:00Z')]
     steps = week_checklist(event=17, deadline_at=deadline, last_finished_event=16, data_ready=True,
                            data_at='i dag', team_ready=True, team_detail='Bank £2,9m',
@@ -50,12 +50,12 @@ def test_week_checklist_counts_last_run_before_deadline_per_model():
     states = {s['title']: s['state'] for s in steps}
     assert states == {'Hent nye data': 'done', 'Opdatér dit hold': 'done',
                       'Gem forslag med standardmodellen': 'done',
-                      'Gem forsøg med minutmodel v2.1': 'todo', 'Efterkontrol af GW16': 'skip'}
+                      'Gem forsøg med model v3': 'todo', 'Efterkontrol af GW16': 'skip'}
     gw11 = week_checklist(event=11, deadline_at='2026-11-21T11:00:00Z', last_finished_event=10,
                           data_ready=False, data_at='', team_ready=False, team_detail='',
                           reports=reports, reviewed={10})
     states = {s['title']: s['state'] for s in gw11}
-    assert states['Gem forsøg med minutmodel v2.1'] == 'skip'
+    assert states['Gem forsøg med model v3'] == 'skip'
     assert states['Efterkontrol af GW10'] == 'done' and states['Hent nye data'] == 'todo'
 
 

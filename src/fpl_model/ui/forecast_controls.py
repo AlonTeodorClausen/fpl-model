@@ -1,6 +1,6 @@
 """Experimental forecast controls, separated from the everyday team workflow.
 
-Only the standard model, attacking+defensive odds and minutes model v2 are
+Only the standard model, attacking+defensive odds and model v3 are
 offered. Retired experiments stay in git history and notes/experiments.md;
 saved reports that used them can still be opened.
 """
@@ -8,8 +8,8 @@ import streamlit as st
 
 BASELINE = 'Standardmodel'
 ATTACK_ODDS = 'Odds til angreb og forsvar · William Hill'
-MINUTES_V2 = 'Eksperiment · minutmodel v2.1'
-MODELS = [BASELINE, ATTACK_ODDS, MINUTES_V2]
+MODEL_V3 = 'Eksperiment · model v3'
+MODELS = [BASELINE, ATTACK_ODDS, MODEL_V3]
 
 
 def standard_forecast_settings():
@@ -32,11 +32,10 @@ def render_experimental_forecast_controls(data,events,labels,paths,root):
         odds_paths=_odds_paths(root)
         settings['odds_path']=st.selectbox('Gemt odds-snapshot',[None]+odds_paths,index=1 if odds_paths else 0,
             format_func=lambda p:p.name if p else 'Ingen odds · markeret fallback til standardmodellen')
-    elif model==MINUTES_V2:
-        settings.update(experimental=True,evolution=EvolutionConfig(shared_goals=False,minutes_method='minutes_v2'))
-        st.info('Kun spilletiden ændres. Startchance, chance for indhop når spilleren ikke starter, og '
-                'minutter givet rolle estimeres hver for sig. Nyere kampe vægter mest, positionen giver '
-                'udgangspunktet, og hele kampe trækkes for sig, så faste spillere ikke får for få minutter.')
-        st.caption('Fastlagt før evaluering og afprøves på GW17–20 mod standardmodellen. '
-                   'Se notes/minutes_v2.md.')
+    elif model==MODEL_V3:
+        settings.update(experimental=True,evolution=EvolutionConfig(shared_goals=False,minutes_method='minutes_v3'))
+        st.info('Spilletiden er lært af to tidligere sæsoner, også for runder længere fremme. Holdenes styrke '
+                'måles på xG og justeres for de modstandere, de har mødt.')
+        st.caption('Bedre prognoser end standardmodellen i alle 35 runder af 2025/26. Afprøves på GW17–20. '
+                   'Se notes/model_v3.md.')
     return settings

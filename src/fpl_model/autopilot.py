@@ -24,7 +24,7 @@ from fpl_model.prototype_data import snapshot_paths
 from fpl_model.quick_refresh import (load_current_inputs, refresh_official_data,
                                      select_history_snapshot)
 from fpl_model.readiness import assess_deadline_readiness
-from fpl_model.saved_reports import V2_ASSESSMENT_EVENTS, V2_MODEL, model_label, saved_reports
+from fpl_model.saved_reports import ASSESSMENT_EVENTS, CANDIDATE_MODEL, model_label, saved_reports
 from fpl_model.sequence_planner import compare_sequences
 from fpl_model.team_import import capture_team, make_draft
 from fpl_model.transfer_planner import forecast_bundle, save_report
@@ -94,8 +94,8 @@ def due(state, now):
 def models_for(event):
     """Standard model always; the candidate only in its assessment rounds."""
     models = [(STANDARD_MODEL, None)]
-    if event in V2_ASSESSMENT_EVENTS:
-        models.append((V2_MODEL, EvolutionConfig(shared_goals=False, minutes_method='minutes_v2')))
+    if event in ASSESSMENT_EVENTS:
+        models.append((CANDIDATE_MODEL, EvolutionConfig(shared_goals=False, minutes_method='minutes_v3')))
     return models
 
 

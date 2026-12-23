@@ -12,11 +12,19 @@ EXPERIMENTS = [
          changes='Mål, assists og clean sheets fordeles ud fra bookmakerodds, hvor der er gemte odds.',
          result='Endnu ikke efterkontrolleret på endelige udfald. Kræver manuelt hentede odds.',
          note='attacking_odds.md'),
-    dict(name='Minutmodel v2.1', version='component_minutes_v2_1', status='Afprøves',
-         changes='Kun spilletid: startchance, indhop når spilleren ikke starter og minutter givet rolle '
-                 'estimeres hver for sig, nyere kampe vægter mest, hele kampe trækkes for sig.',
-         result='Bedre prognoser end standardmodellen i 105 af 105 runder i tre tidligere sæsoner. Afprøves prospektivt på GW17–20.',
+    dict(name='Model v3', version='component_v3', status='Afprøves',
+         changes='Spilletid lært af to tidligere sæsoner, holdstyrke målt på xG og justeret for modstandere.',
+         result='Bedre prognoser end standardmodellen i alle 35 runder af 2025/26, som den ikke er trænet på. '
+                'Transferråd: +28 point mod et simpelt gennemsnit, men det er ikke sikkert. Afprøves på GW17–20.',
+         note='model_v3.md'),
+    dict(name='Minutmodel v2.1', version='component_minutes_v2_1', status='Pensioneret',
+         changes='Kun spilletid: tre trin, nyere kampe vægter mest.',
+         result='Bedre end standardmodellen i 105 af 105 tidligere runder, men v3 er klart bedre endnu.',
          note='minutes_v2.md'),
+    dict(name='Tålmodighed med transfers', version='saved_value_4', status='Pensioneret',
+         changes='Gemmer en transfer, medmindre den er mindst 4 point værd.',
+         result='Så lovende ud på to sæsoner (+76 point), men gav intet på den tredje (−7).',
+         note='model_v3.md'),
     dict(name='Defensiv oddsvariant', version='component_defensive_odds_v1', status='Pensioneret',
          changes='Kun clean sheets og indkasserede mål fra odds.',
          result='0 af 10 kampe fik odds i testen, så der er intet resultat. Dækket af oddsmodellen for '

@@ -12,7 +12,8 @@ _VARIANTS = {
     'component_role_transitions_v2': 'Forsøg med rolleskift i spilletid',
     'component_shared_goals_v1': 'Forsøg med fælles holdmål',
     'component_minutes_v2': 'Minutmodel v2 (første udgave)',
-    'component_minutes_v2_1': 'Minutmodel v2.1 (afprøves)',
+    'component_minutes_v2_1': 'Minutmodel v2.1',
+    'component_v3': 'Model v3 (afprøves)',
 }
 
 
@@ -121,16 +122,12 @@ def render():
                    'næsten halvdelen af normaltrækkene ligger over 90 og klippes til 90. '
                    'Gennemsnittet bliver derfor omkring 86 minutter. Det passer med, at '
                    'standardmodellen undervurderer faste spilleres minutter med 1–3 minutter i GW8–10.')
-        st.markdown('**Minutmodel v2.1 (afprøves på GW17–20).** Spilletiden deles i tre trin: '
-                    'chancen for at starte, chancen for at komme ind *når spilleren ikke starter*, '
-                    'og minutter givet rollen. Nyere kampe vægter mest: vægten halveres for hver '
-                    '5 kampe bagud. Hvert trin trækkes mod positionens tal fra alle spilleres '
-                    'tidligere kampe, med en styrke svarende til 2 kampe, så en målmand, der '
-                    'ikke starter, næsten aldrig kommer ind. Ved start trækkes først, om '
-                    'spilleren spiller hele kampen; ellers trækkes udskiftningstidspunktet. '
-                    'Dermed forsvinder afklipningsfejlen.')
-        st.caption('v2 kan vælges i Transferlaboratoriet. Parametrene er fastlagt før evaluering '
-                   'og må ikke justeres undervejs; se notes/minutes_v2.md.')
+        st.markdown('**Model v3 (afprøves på GW17–20)** har lært af to hele sæsoner, hvad der faktisk '
+                    'afgør, om en spiller starter: især minutterne i de seneste kampe, og hvor mange kampe i træk '
+                    'han har misset. Den regner for sig på næste runde og på runder længere fremme, fordi en '
+                    'startplads er mindre sikker om en måned. Holdenes angreb og forsvar måles på xG frem for mål '
+                    'og justeres for de modstandere, de har mødt.')
+        st.caption('Kan vælges i Transferlaboratoriet. Testet på en sæson, den ikke er trænet på; se notes/model_v3.md.')
         st.caption('Manglende kampvis historik bruger aktuelle sæsonaggregater som proxy, '
                    'hvis de findes; ellers eksplicitte priors. Ukendt skadechance ved visse '
                    f'FPL-statusser giver faktor {_decimal(config.injury_unknown_factor, 2)}. Fremtidige '

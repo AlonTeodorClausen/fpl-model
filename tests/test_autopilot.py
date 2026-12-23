@@ -26,8 +26,8 @@ def test_due_only_near_deadline_after_deadline_or_while_waiting_for_results():
 
 def test_candidate_runs_only_in_its_assessment_rounds():
     assert [m for m, _ in models_for(16)] == ['component_baseline_v1']
-    assert [m for m, _ in models_for(17)] == ['component_baseline_v1', 'component_minutes_v2_1']
-    assert models_for(17)[1][1].version == 'component_minutes_v2_1'
+    assert [m for m, _ in models_for(17)] == ['component_baseline_v1', 'component_v3']
+    assert models_for(17)[1][1].version == 'component_v3'
 
 
 def test_overlapping_runs_are_refused_and_an_old_lock_is_replaced(tmp_path):
@@ -78,7 +78,7 @@ def state(**changes):
     plan = dict(event=17, model='component_baseline_v1', sell=['A'], buy=['B'], gain_next=1.24, p_beat=.56,
                 gain_p10=-5.0, gain_p90=7.0, gain_horizon=3.1, horizon=[17, 18, 19, 20], bank_after=4,
                 free_transfers_left=0, captain='C', vice_captain='D', starters=[], bench=['E'], expected_points=60)
-    return dict(dict(problem=None, forecasts=[plan, dict(plan, model='component_minutes_v2_1', sell=[], buy=[])],
+    return dict(dict(problem=None, forecasts=[plan, dict(plan, model='component_v3', sell=[], buy=[])],
                      deadlines={'17': '2026-12-26T11:00:00Z'}, next_event=17, reviews=[],
                      team=dict(source='gemt hold', bank=24, free_transfers=1, transfers_made=0,
                                doubts=[dict(name='A', news='Knæ', chance=50)],
