@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 import http.client
 import json
 import logging
+import os
 import re
 import shlex
 import requests
@@ -49,7 +50,8 @@ def _quiet_transport():
 
 
 def local_key(path):
-    """ODDS_API_KEY from a local .env, read as text and never as shell code."""
+    """ODDS_API_KEY from a local .env, read as text and never as shell code. GitHub gives it as a variable."""
+    if not path.exists() and os.environ.get('ODDS_API_KEY'):return os.environ['ODDS_API_KEY']
     keys=[]
     try:
         for line in path.read_text().splitlines():

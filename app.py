@@ -13,6 +13,9 @@ from fpl_model.ui.guest_state import guest_mode
 apply_theme()
 guest = guest_mode()
 tool = None if guest else current_tool()
+if not guest:
+    from fpl_model.ui.cloud_files import fetch_latest
+    fetch_latest(ROOT)
 page = back_bar(tool) if tool else navigation(guest)
 if tool == 'analyse':
     view=st.sidebar.radio('Analysevisning',['Prognoser og evaluering','Transferlaboratorium'])

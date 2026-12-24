@@ -29,7 +29,7 @@ from fpl_model.readiness import assess_deadline_readiness
 from fpl_model.market_blend import latest_market
 from fpl_model.preferences import use_odds
 from fpl_model.saved_reports import (ADVICE_MODEL, GAIN_KEPT, ODDS_MODEL, PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL,
-                                     model_label, saved_reports)
+                                     counting_reports, model_label)
 from fpl_model.sequence_planner import compare_sequences
 from fpl_model.team_import import capture_team, make_draft
 from fpl_model.transfer_planner import forecast_bundle, save_report
@@ -37,6 +37,8 @@ from fpl_model.transfer_planner import forecast_bundle, save_report
 SEASON = '2026-2027'
 # Fixed settings, recorded in notes/evaluation_protocol.md.
 HORIZON, DRAWS, SEED, MAX_PER_GW, MAX_TOTAL = 4, 3000, 42, 2, 4
+# Per plan. Nobody waits for this run, and a slower machine must find the same plans.
+SEARCH_SECONDS = 300
 FORECAST_WINDOW = timedelta(hours=36)  # save forecasts this close to a deadline
 REFRESH_AFTER = timedelta(hours=3)     # a newer saved run than this is recent enough
 CHECK_RESULTS_EVERY = timedelta(hours=20)
@@ -145,6 +147,15 @@ def save_player_odds(root, data, event):
         return f'kunne ikke hentes ({type(exc).__name__})'
 
 
+def saved_entry_id(root):
+    """The FPL team ID of the team saved in the app, or None."""
+    try:
+        profile = json.loads((Path(root)/'data/processed/my_team.json').read_text())
+        return profile['import_provenance']['entry_id']
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def current_team(root, data, entry_id, now):
     """A team the user confirmed for this GW wins; otherwise rebuild it from public history."""
     path = Path(root)/'data/processed/my_team.json'
@@ -168,25 +179,22 @@ def current_team(root, data, entry_id, now):
     return draft, 'beregnet fra offentlig historik'
 
 
-def pending_reviews(root, context):
-    """Last pre-deadline run per model for each finished GW that has no scored review."""
+def unreviewed(root):
+    """The runs that count, per GW and model, and have no scored review yet."""
     scored = {}
     for path in (Path(root)/'artifacts/forecast_reviews').glob('*/report.json'):
         review = _read(path)
         for event, result in (review.get('events') or {}).items():
             if ((result or {}).get('model') or {}).get('n'):
                 scored.setdefault(review.get('forecast_sha256'), set()).add(int(event))
-    latest = {}
-    for row in saved_reports(root):
-        if not (row['deadline_at'] and row['created_at']) or utc(row['created_at']) >= utc(row['deadline_at']):
-            continue
-        key = (row['event'], row['model'])
-        if key not in latest or utc(row['created_at']) > utc(latest[key]['created_at']):
-            latest[key] = row
     from fpl_model.prediction_evaluation import _sha
-    return [row for (event, _), row in sorted(latest.items())
-            if event_readiness(context, event)['status'] == 'context_final_labels_still_required'
-            and event not in scored.get(_sha(row['path']), set())]
+    return [row for row in counting_reports(root) if row['event'] not in scored.get(_sha(row['path']), set())]
+
+
+def pending_reviews(root, context):
+    """Unreviewed runs for the rounds that are finished."""
+    return [row for row in unreviewed(root)
+            if event_readiness(context, row['event'])['status'] == 'context_final_labels_still_required']
 
 
 def review_summary(result, event, model):
@@ -210,7 +218,9 @@ def advice(report):
     rows = report['players_by_event']
     names = {r['player_id']: r['name'] for r in rows.get(event, rows.get(str(event)))}
     lineup = plan['lineups'].get(event, plan['lineups'].get(str(event)))
-    return dict(event=event, model=report['forecast']['model_version'].split('__')[0],
+    searched = (all((p.get('solver') or {}).get('status', 'optimal') == 'optimal' for p in report['packages'])
+                and not any('tidsgrænse' in u['reason'] for u in report.get('unavailable_packages') or []))
+    return dict(event=event, searched=searched, model=report['forecast']['model_version'].split('__')[0],
                 # A free hit or wildcard is a new squad, not a list of transfers.
                 sell=[] if step.get('chip') in REBUILDS else [names[i] for i in step['out']],
                 buy=[] if step.get('chip') in REBUILDS else [names[i] for i in step['in']],
@@ -281,9 +291,9 @@ def run(root, *, entry_id, now=None, force=False, log=print, request_interval=.5
                                          market=market if family in dict(WITH_ODDS) else None)
                 advises = family in (ADVICE_MODEL, ODDS_MODEL)
                 # Only the advice plans chips; v3 is asked too, for a second opinion.
-                chips = (plan_chips(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL)
+                chips = (plan_chips(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL, time_limit=SEARCH_SECONDS)
                          if advises or family == PREVIOUS_MODEL else None)
-                report = compare_sequences(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL,
+                report = compare_sequences(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL, time_limit=SEARCH_SECONDS,
                                            chip_plan={int(e): c for e, c in chips['chosen']['chips'].items()} if chips and advises else {})
                 if chips:
                     report['chip_advice'] = dict(chips, other=other) if advises else chips
@@ -357,6 +367,8 @@ def briefing(state):
                 lines.append(f"- I testen holdt cirka {GAIN_KEPT[main['model']]*100:.0f} % af den lovede gevinst")
         lines += [f"- Anfører: **{main['captain']}** (vice: {main['vice_captain']})",
                   f"- Bænk: {', '.join(main['bench'])}"]
+        if not main.get('searched', True):
+            lines.append('- Søgningen nåede ikke alle planer, så der kan findes en bedre. Tjek på siden Justér')
         odds = state.get('odds') or {}
         if main['model'] == ODDS_MODEL and odds['used'] < odds['matches']:
             lines.append(f"- Odds dækker {odds['used']} af {odds['matches']} kampe; resten regnes uden")
