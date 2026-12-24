@@ -14,10 +14,12 @@ sys.path.insert(0, str(ROOT/'src'))
 sys.path.insert(0, str(ROOT/'scripts'))
 
 from fpl_model.backtest.replay import FIRST_EVENT, HORIZON, LAST_EVENT, play, random_squad
-from fpl_model.backtest.seasons import SEASONS, forecast, load_season, origin_view
+from fpl_model.backtest.seasons import SEASONS, forecast, load_odds, load_season, model_settings, origin_view
+from fpl_model.market_blend import CARRY, WEIGHT
 from fpl_model.models.baseline import BaselineConfig
 from season_backtest import MODELS
 
+ODDS = 'v3+odds'  # needs scripts/fetch_historical_odds.py
 _season, _setup = {}, {}
 
 
@@ -29,14 +31,18 @@ def season_data(root, season):
 
 def forecast_job(task):
     """Expected points for one deadline and the following rounds, from that deadline's knowledge."""
-    root, season, event, draws = task
-    view = origin_view(season_data(root, season), event)
+    root, season, event, draws, names = task
+    data = season_data(root, season)
+    if ODDS in names and 'odds' not in data:
+        data['odds'] = load_odds(root, season)
+    models = {name: (MODELS['v3'], WEIGHT, CARRY) if name == ODDS else MODELS[name] for name in names}
+    view = origin_view(data, event)
     targets = range(event, min(event+HORIZON, LAST_EVENT+1))
     out = {}
-    for name, evolution in MODELS.items():
+    for name, model in models.items():
         out[name] = {}
         for target in targets:
-            sim = forecast(view, target, BaselineConfig(), draws=draws, seed=42, evolution=evolution)
+            sim = forecast(view, target, BaselineConfig(), draws=draws, seed=42, **model_settings(model, data, view))
             out[name][target] = {p['id']: float(v) for p, v in zip(sim.players, sim.points.mean(axis=0))}
     games = {t: {} for t in targets}
     for f in view['fixtures']:
@@ -93,6 +99,7 @@ def main(argv=None):
                         help='Model, or model:points a saved transfer is worth')
     parser.add_argument('--compare', nargs='+', default=['v3', 'form'], help='First strategy against the others')
     args = parser.parse_args(argv)
+    names = sorted({s.partition(':')[0] for s in args.strategies}-{'form'} | {'v2.1'})  # v2.1 picks the reference line-ups
     seasons = args.seasons
     strategies = {s: (s.partition(':')[0], float(s.partition(':')[2] or 0)) for s in args.strategies}
     import pickle
@@ -101,7 +108,7 @@ def main(argv=None):
     with ProcessPoolExecutor(args.workers) as pool:
         source = args.forecasts or folder
         if not args.forecasts:
-            tasks = [(args.history, s, e, args.draws) for s in seasons for e in range(FIRST_EVENT, LAST_EVENT+1)]
+            tasks = [(args.history, s, e, args.draws, names) for s in seasons for e in range(FIRST_EVENT, LAST_EVENT+1)]
             views, forecasts = {s: {} for s in seasons}, {s: {} for s in seasons}
             for season, event, view, out in pool.map(forecast_job, tasks):
                 views[season][event] = {k: view[k] for k in ('players', 'usable', 'event')}

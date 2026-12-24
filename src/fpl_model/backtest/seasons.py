@@ -94,13 +94,30 @@ def origin_view(data, event):
                 usable=usable, defensive_points=data['has_defence'])
 
 
-def forecast(view, event, config, *, draws, seed, evolution=None, only_usable=True):
+def forecast(view, event, config, *, draws, seed, evolution=None, only_usable=True, market=None):
     """Forecast one round (this one or a later one) from what the view knows."""
     if event < view['event']:
         raise ValueError('En prognose kan ikke laves for en runde før udgangspunktet.')
     players = [p for p in view['players'] if not only_usable or p['id'] in view['usable']]
     return simulate(dict(view, players=players), event, config, draws=draws, seed=seed+event,
-                    retrospective=True, evolution=evolution)
+                    retrospective=True, evolution=evolution, market=market)
+
+
+def load_odds(root, season):
+    """Archived odds as expected goals per match (scripts/fetch_historical_odds.py)."""
+    from fpl_model.market_blend import archive_market
+    teams = pd.read_csv(Path(root)/season/'teams.csv')[['id', 'name']].to_dict('records')
+    return archive_market(Path(root)/'odds'/f'{season}.csv', teams, load_season(root, season)['fixtures'])
+
+
+def model_settings(model, data, view):
+    """A model is its evolution settings, or (settings, odds weight, share carried to later rounds)."""
+    if not isinstance(model, tuple):
+        return dict(evolution=model)
+    from fpl_model.market_blend import archive_round
+    evolution, weight, carry = model
+    return dict(evolution=evolution, market=archive_round(data['odds'], data['fixtures'], view['event'], view['as_of_at'],
+                                                         weight=weight, carry=carry))
 
 
 def outcome(data, player_id, event):
@@ -122,8 +139,8 @@ def evaluate_round(data, event, config, models, *, draws=1000, seed=42):
         if f['event'] == event:
             scheduled[f['team_h']].add(f['id'])
             scheduled[f['team_a']].add(f['id'])
-    sims = {name: forecast(view, event, config, draws=draws, seed=seed, evolution=evolution)
-            for name, evolution in models.items()}
+    sims = {name: forecast(view, event, config, draws=draws, seed=seed, **model_settings(model, data, view))
+            for name, model in models.items()}
     records = []
     for i, p in enumerate(next(iter(sims.values())).players):
         target = data['by_round'].get((p['id'], event), [])
