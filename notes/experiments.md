@@ -10,6 +10,7 @@ Samme oversigt vises på **Dokumentation → Alle forsøg**. Kilden er `src/fpl_
 | [Model v4 med odds](model_v4.md) | Tilvalg | Som v4, men holdenes mål er halvt bookmakernes | Bedste prognose i testen, bedre end v4 i 26 af 35 runder. Transferråd +8 point, kan være held. |
 | [Model v3](model_v3.md) | Sammenligning | Spilletid lært af data, holdstyrke på xG | Bedre prognoser i alle 35 runder af en utrænet sæson. Transferråd +28 point, ikke sikkert. Afprøves på GW17–20. |
 | [Model v3 med odds](odds_blend.md) | Sammenligning | Holdenes forventede mål er halvt modellens, halvt bookmakernes | Bedre prognoser for faste spillere i 27 af 35 runder, men kun lidt. Transferråd +13 point mod v3, ikke sikkert. |
+| [Målscorer-odds](scorer_odds.md) | Afprøves | Ingenting endnu: odds på mål og assists gemmes før hver deadline | Afgøres efter GW28 efter regler, der er skrevet ned på forhånd. |
 | [Minutmodel v2.1](minutes_v2.md) | Pensioneret | Kun spilletid | Bedre end den tidligere model i 105 af 105 tidligere runder; v3 er klart bedre endnu. |
 | [Holdstyrke justeret med pris](model_v4.md) | Pensioneret | Truppens pris indgår i holdets forventede mål | Bedre på mål pr. kamp, ikke på point. |
 | [Maskinlæring direkte på point](model_v4.md) | Pensioneret | Beslutningstræer gætter pointene direkte | Dårligere end v4 alene; blandet gav det næsten ingenting. |
