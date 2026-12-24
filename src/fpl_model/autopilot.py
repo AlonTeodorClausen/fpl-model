@@ -29,7 +29,7 @@ from fpl_model.readiness import assess_deadline_readiness
 from fpl_model.market_blend import latest_market
 from fpl_model.preferences import use_odds
 from fpl_model.saved_reports import (ADVICE_MODEL, GAIN_KEPT, ODDS_MODEL, PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL,
-                                     model_label, saved_reports)
+                                     counting_reports, model_label)
 from fpl_model.sequence_planner import compare_sequences
 from fpl_model.team_import import capture_team, make_draft
 from fpl_model.transfer_planner import forecast_bundle, save_report
@@ -145,6 +145,15 @@ def save_player_odds(root, data, event):
         return f'kunne ikke hentes ({type(exc).__name__})'
 
 
+def saved_entry_id(root):
+    """The FPL team ID of the team saved in the app, or None."""
+    try:
+        profile = json.loads((Path(root)/'data/processed/my_team.json').read_text())
+        return profile['import_provenance']['entry_id']
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def current_team(root, data, entry_id, now):
     """A team the user confirmed for this GW wins; otherwise rebuild it from public history."""
     path = Path(root)/'data/processed/my_team.json'
@@ -168,25 +177,22 @@ def current_team(root, data, entry_id, now):
     return draft, 'beregnet fra offentlig historik'
 
 
-def pending_reviews(root, context):
-    """Last pre-deadline run per model for each finished GW that has no scored review."""
+def unreviewed(root):
+    """The runs that count, per GW and model, and have no scored review yet."""
     scored = {}
     for path in (Path(root)/'artifacts/forecast_reviews').glob('*/report.json'):
         review = _read(path)
         for event, result in (review.get('events') or {}).items():
             if ((result or {}).get('model') or {}).get('n'):
                 scored.setdefault(review.get('forecast_sha256'), set()).add(int(event))
-    latest = {}
-    for row in saved_reports(root):
-        if not (row['deadline_at'] and row['created_at']) or utc(row['created_at']) >= utc(row['deadline_at']):
-            continue
-        key = (row['event'], row['model'])
-        if key not in latest or utc(row['created_at']) > utc(latest[key]['created_at']):
-            latest[key] = row
     from fpl_model.prediction_evaluation import _sha
-    return [row for (event, _), row in sorted(latest.items())
-            if event_readiness(context, event)['status'] == 'context_final_labels_still_required'
-            and event not in scored.get(_sha(row['path']), set())]
+    return [row for row in counting_reports(root) if row['event'] not in scored.get(_sha(row['path']), set())]
+
+
+def pending_reviews(root, context):
+    """Unreviewed runs for the rounds that are finished."""
+    return [row for row in unreviewed(root)
+            if event_readiness(context, row['event'])['status'] == 'context_final_labels_still_required']
 
 
 def review_summary(result, event, model):

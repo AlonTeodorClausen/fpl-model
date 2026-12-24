@@ -20,6 +20,8 @@ make app
 
 `make autopilot` klarer rutinen herunder: henter data, beregner bank, gratis transfers, salgspriser og chips fra din offentlige FPL-historik, efterkontrollerer færdige runder, gemmer en kørsel med hver model og skriver en kort anbefaling i `artifacts/autopilot/briefing.md`. De sidste 36 timer før deadline henter den også odds, ét opslag pr. kørsel, med din egen nøgle til The Odds API (`ODDS_API_KEY` i `.env`). Uden nøgle eller odds regnes der videre uden. Den gør kun noget, når det er nødvendigt, og logger aldrig ind på FPL. Transfers, du har lavet efter seneste deadline, kan den ikke se: ret i så fald holdet på siden **Justér** og tryk **Gem hold**, så bruges det.
 
+Den kan også køre på GitHub, så Mac'en kan være slukket, og rådet kommer som mail. Se [autopiloten i skyen](notes/cloud_autopilot.md).
+
 ## Siderne
 
 - **Mit hold:** forslaget, holdet på en bane og hvorfor. Tryk på en spiller for at se prognosen for hver runde i planen.

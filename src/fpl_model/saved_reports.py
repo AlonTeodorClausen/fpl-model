@@ -63,6 +63,19 @@ def saved_reports(root, *, models=None):
     return rows
 
 
+def counting_reports(root):
+    """The run that counts for every GW and model: the last one saved before the deadline."""
+    from fpl_model.label_contracts import utc
+    latest = {}
+    for row in saved_reports(root):
+        if not (row['deadline_at'] and row['created_at']) or not _before(row['created_at'], row['deadline_at']):
+            continue
+        key = (row['event'], row['model'])
+        if key not in latest or utc(row['created_at']) > utc(latest[key]['created_at']):
+            latest[key] = row
+    return [row for _, row in sorted(latest.items())]
+
+
 def latest_for_deadline(reports, event, deadline_at, model=ADVICE_MODEL):
     """The run that counts for a GW so far: the model's last one before the deadline."""
     rows = [r for r in reports if r['model'] == model and r['event'] == event
