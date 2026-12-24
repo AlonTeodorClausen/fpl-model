@@ -213,3 +213,83 @@ def test_api_offensive_scoring_arrays_are_identical_scenario_by_scenario(monkeyp
     for a,b in zip(before,captured):
         for k in a:
             if k not in ('clean_sheets','goals_conceded'):np.testing.assert_array_equal(a[k],b[k])
+
+
+# Goalscorer and assist odds: collected for a later test, never read by a forecast.
+
+IDS=[f'{i:032x}' for i in range(1,21)]
+
+
+class Players:
+    """A free list of matches, then one paid answer per match."""
+    def __init__(self,remaining=498,answers=None,ids=IDS[:3]):
+        self.remaining=remaining;self.answers=answers or {};self.ids=ids;self.calls=[]
+    def get(self,url,**kwargs):
+        self.calls.append((url,kwargs));name=url.rsplit('/',2)[-2] if url.endswith('/odds') else 'events'
+        answer=self.answers.get(name)
+        if isinstance(answer,Exception):raise answer
+        if name=='events':body=[dict(id=i,sport_key='soccer_epl') for i in self.ids]
+        else:
+            self.remaining-=2
+            body=dict(id=name,bookmakers=[dict(key='fanduel',markets=[dict(key='player_goal_scorer_anytime',
+                outcomes=[dict(name='Yes',description='A',price=2.)])])])
+        response=answer or Response(json.dumps(body).encode())
+        response.headers['x-requests-remaining']=str(self.remaining)
+        return response
+
+
+def players(tmp_path,session,wanted=lambda e:True,key='test-never-persist'):
+    from fpl_model.data_sources.the_odds_api import fetch_player_odds
+    from fpl_model.io import SnapshotWriter
+    writer=SnapshotWriter(tmp_path)
+    return writer,fetch_player_odds(writer,api_key=key,wanted=wanted,session=session)
+
+
+def test_player_odds_cover_only_wanted_matches_and_stay_out_of_the_match_odds(tmp_path):
+    from fpl_model.market_blend import latest_market
+    from fpl_model.odds_comparison import load_odds
+    session=Players();writer,result=players(tmp_path,session,lambda e:e['id']!=IDS[1])
+    assert result==dict(status='success',matches=2,remaining=494) and len(session.calls)==3
+    assert session.calls[1][1]['params']['markets']=='player_goal_scorer_anytime,player_assists'
+    folder=writer.finalize()
+    text=(folder/'manifest.json').read_text()
+    assert 'test-never-persist' not in text and '"the_odds_api"' not in text
+    assert (folder/f'raw/the_odds_api_players/soccer_epl/{IDS[0]}.json').is_file()
+    assert latest_market(tmp_path,{},5,'2030-01-01T00:00:00Z') is None
+    assert load_odds(folder,'the_odds_api')[0]==[]
+
+
+def test_player_odds_leave_credits_for_the_match_odds_and_have_a_ceiling(tmp_path):
+    session=Players(remaining=103);_,result=players(tmp_path/'a',session)
+    assert result==dict(status='quota_kept',matches=1,remaining=101) and len(session.calls)==2
+    session=Players(ids=IDS);_,result=players(tmp_path/'b',session)
+    assert result['matches']==15 and len(session.calls)==16
+
+
+@pytest.mark.parametrize('answer',[Response(b'{"message":"no"}',429),Response(b'<html>'),Response(b'{"id":"test-never-persist"}'),
+                                   requests.ConnectionError('https://x?apiKey=test-never-persist')])
+def test_player_odds_stop_at_the_first_failure_and_never_store_the_key(tmp_path,answer,capsys,caplog):
+    session=Players(answers={IDS[1]:answer});writer,result=players(tmp_path,session)
+    assert result['status']=='request_failed' and result['matches']==1 and len(session.calls)==3
+    folder=writer.finalize()
+    assert all(b'test-never-persist' not in p.read_bytes() for p in folder.rglob('*') if p.is_file())
+    assert 'test-never-persist' not in capsys.readouterr().out+caplog.text
+
+
+def test_autopilot_saves_player_odds_for_the_coming_round_only_and_survives_anything(tmp_path,monkeypatch):
+    from fpl_model import autopilot
+    m=importlib.import_module('fpl_model.data_sources.the_odds_api')
+    data,event,_=api_context();seen=[]
+    assert autopilot.save_player_odds(tmp_path,data,5)=='ingen nøgle til odds'
+    (tmp_path/'.env').write_text('ODDS_API_KEY=hemmelig\n')
+    def fetch(writer,*,api_key,wanted):
+        seen.append((wanted(event),wanted(dict(event,commence_time='2026-09-10T15:00:00Z')),wanted({})))
+        return dict(status='quota_kept',matches=7,remaining=101)
+    monkeypatch.setattr(m,'fetch_player_odds',fetch)
+    assert autopilot.save_player_odds(tmp_path,data,5)=='7 kampe gemt, stoppet for at spare opslag, 101 opslag tilbage'
+    autopilot.save_player_odds(tmp_path,data,6)
+    assert seen==[(True,False,False),(False,False,False)]
+    def broken(*a,**k):raise RuntimeError('https://x?apiKey=hemmelig')
+    monkeypatch.setattr(m,'fetch_player_odds',broken)
+    text=autopilot.save_player_odds(tmp_path,data,5)
+    assert 'RuntimeError' in text and 'hemmelig' not in text

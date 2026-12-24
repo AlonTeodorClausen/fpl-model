@@ -1,6 +1,6 @@
 """One status table for every model experiment; mirrors notes/experiments.md."""
 
-STATUS_ORDER = ['Bruges', 'Sammenligning', 'Tilvalg', 'Pensioneret']
+STATUS_ORDER = ['Bruges', 'Sammenligning', 'Tilvalg', 'Afprøves', 'Pensioneret']
 
 EXPERIMENTS = [
     dict(name='Tidligere model', version='component_baseline_v1', status='Sammenligning',
@@ -22,6 +22,10 @@ EXPERIMENTS = [
          result='Den bedste prognose i testen: bedre end v4 uden odds i 26 af 35 runder af 2025/26. '
                 'Transferråd: +8 point, som kan være held. Vælges på Mit hold.',
          note='model_v4.md'),
+    dict(name='Målscorer-odds', version='scorer_odds', status='Afprøves',
+         changes='Ingenting endnu. Odds på mål og assists gemmes før hver deadline fra GW17.',
+         result='Afgøres efter GW28 efter regler, der er skrevet ned på forhånd. I den første kamp var de næsten enige med v4.',
+         note='scorer_odds.md'),
     dict(name='Model v3', version='component_v3', status='Sammenligning',
          changes='Spilletid lært af to tidligere sæsoner, holdstyrke målt på xG og justeret for modstandere.',
          result='Bedre prognoser end den tidligere model i alle 35 runder af 2025/26, som den ikke er trænet på. '

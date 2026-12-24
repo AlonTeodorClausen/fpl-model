@@ -121,6 +121,30 @@ def fetch_fresh_odds(root):
         return f'odds kunne ikke hentes ({type(exc).__name__})'
 
 
+def save_player_odds(root, data, event):
+    """Collect goalscorer and assist odds for a later test (notes/scorer_odds.md). The advice never reads them."""
+    from fpl_model.data_sources.the_odds_api import fetch_player_odds, local_key
+    from fpl_model.defensive_odds import match_fixture
+    from fpl_model.io import SnapshotStateError, SnapshotWriter
+    coming = {f['id'] for f in data['fixtures'] if f.get('event') == event}
+    try:
+        key = local_key(Path(root)/'.env')
+    except ValueError:
+        return 'ingen nøgle til odds'
+    try:
+        writer = SnapshotWriter(Path(root)/'data/raw')
+        result = fetch_player_odds(writer, api_key=key, wanted=lambda row: match_fixture(
+            row, data['teams'], data['fixtures'], api=True).get('fixture_id') in coming)
+        try:
+            writer.finalize()
+        except SnapshotStateError:
+            pass  # kept unfinished; it is never read as odds
+        stopped = {'success': '', 'quota_kept': ', stoppet for at spare opslag'}.get(result['status'], ', stoppet af en fejl')
+        return f"{result['matches']} kampe gemt{stopped}, {result['remaining']} opslag tilbage"
+    except Exception as exc:  # the message may hold the request address, so only its type is used
+        return f'kunne ikke hentes ({type(exc).__name__})'
+
+
 def current_team(root, data, entry_id, now):
     """A team the user confirmed for this GW wins; otherwise rebuild it from public history."""
     path = Path(root)/'data/processed/my_team.json'
@@ -243,6 +267,7 @@ def run(root, *, entry_id, now=None, force=False, log=print, request_interval=.5
             events = upcoming[:HORIZON]
             if utc(deadlines[events[0]])-checked <= FORECAST_WINDOW:
                 log(f'Odds: {fetch_fresh_odds(root)}')
+                log(f'Målscorer-odds: {save_player_odds(root, data, events[0])}')
             market = latest_market(raw, data, events[0], _now())
             matches = sum(f.get('event') == events[0] for f in data['fixtures'])
             odds = dict(matches=matches, used=len(market['goals']) if market else 0,

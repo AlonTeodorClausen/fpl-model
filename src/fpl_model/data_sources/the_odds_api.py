@@ -18,6 +18,13 @@ from fpl_model.io import SnapshotWriter
 URL = 'https://api.the-odds-api.com/v4/sports/soccer_epl/odds/'
 PARAMS = dict(markets='h2h,totals',regions='uk',oddsFormat='decimal',dateFormat='iso')
 TIMEOUT = (10,40)
+# Odds on single players, stored under their own source name so that they are never read as match odds.
+PLAYER_SOURCE = 'the_odds_api_players'
+EVENTS_URL = 'https://api.the-odds-api.com/v4/sports/soccer_epl/events'
+PLAYER_PARAMS = dict(markets='player_goal_scorer_anytime,player_assists',regions='us',oddsFormat='decimal',dateFormat='iso')
+PLAYER_COST = 2      # credits per match: two markets in one region
+MAX_MATCHES = 15     # one fetch can never cost more than 30 credits
+KEEP_CREDITS = 100   # left alone every month for the match odds that the advice uses
 
 
 @dataclass(frozen=True)
@@ -57,6 +64,11 @@ def local_key(path):
     return keys[0]
 
 
+def _quota(response):
+    values={name:response.headers.get('x-requests-'+name,'') for name in ('last','used','remaining')}
+    return {name:int(v) if re.fullmatch(r'[0-9]{1,12}',v) else None for name,v in values.items()}
+
+
 def fetch_odds(writer: SnapshotWriter, *, api_key: str, session=None,
                clock=lambda: datetime.now(timezone.utc)) -> OddsFetchResult:
     provenance=dict(source='the_odds_api',required=False,request_url=URL,
@@ -72,10 +84,7 @@ def fetch_odds(writer: SnapshotWriter, *, api_key: str, session=None,
             with client.get(URL,params={**PARAMS,'apiKey':api_key},timeout=TIMEOUT,allow_redirects=False) as response:
                 body=response.content;retrieved=clock();status=response.status_code
                 content_type=response.headers.get('Content-Type','').replace(api_key,'[REDACTED]')
-                quota={}
-                for name in ('last','used','remaining'):
-                    value=response.headers.get('x-requests-'+name,'')
-                    quota[name]=int(value) if re.fullmatch(r'[0-9]{1,12}',value) else None
+                quota=_quota(response)
     except requests.RequestException as exc:
         writer.record_failure(**provenance,request_started_at=started,
                               error_code='timeout' if isinstance(exc,requests.Timeout) else 'transport_error')
@@ -97,3 +106,54 @@ def fetch_odds(writer: SnapshotWriter, *, api_key: str, session=None,
     if error:
         writer.record_failure(**provenance,request_started_at=started,relative_path=raw_path,error_code=error)
     return OddsFetchResult(error or 'success',raw_path if not error else None,quota,status)
+
+
+def fetch_player_odds(writer: SnapshotWriter, *, api_key: str, wanted, session=None,
+                      clock=lambda: datetime.now(timezone.utc)) -> dict:
+    """Goalscorer and assist odds, one request per match for which wanted(event) is true.
+
+    The list of matches is free. Stops at the first sign of trouble, and before
+    the month's last KEEP_CREDITS are touched. Same secrecy rules as fetch_odds.
+    """
+    if not re.fullmatch(r'[A-Za-z0-9_-]+',api_key or ''):raise ValueError('Invalid credential format')
+    done=dict(status='success',matches=0,remaining=None)
+
+    def get(client,url,params,name,valid):
+        provenance=dict(source=PLAYER_SOURCE,required=False,request_url=url,request_params=params,
+                        request_context={'sport':'soccer_epl'})
+        started=clock()
+        try:
+            with client.get(url,params={**params,'apiKey':api_key},timeout=TIMEOUT,allow_redirects=False) as response:
+                body=response.content;retrieved=clock();status=response.status_code;quota=_quota(response)
+        except requests.RequestException as exc:
+            writer.record_failure(**provenance,request_started_at=started,
+                                  error_code='timeout' if isinstance(exc,requests.Timeout) else 'transport_error')
+            return None
+        if quota['remaining'] is not None:done['remaining']=quota['remaining']
+        echoed=api_key.encode() in body
+        if echoed:body=body.replace(api_key.encode(),b'[REDACTED]')
+        relative=f'{PLAYER_SOURCE}/soccer_epl/{name}.json'
+        writer.write_raw(relative,body,**provenance,request_started_at=started,retrieved_at=retrieved,
+                         available_at=retrieved,http_status=status)
+        try:payload=json.loads(body)
+        except (ValueError,UnicodeError):payload=None
+        if echoed or status!=200 or not valid(payload):
+            writer.record_failure(**provenance,request_started_at=started,relative_path='raw/'+relative,
+                                  error_code='credential_echo_redacted' if echoed else 'http_error' if status!=200 else 'invalid_payload')
+            return None
+        return payload
+
+    context=requests.Session() if session is None else nullcontext(session)
+    with _quiet_transport(),context as client:
+        events=get(client,EVENTS_URL,{'dateFormat':'iso'},'events',
+                   lambda p:isinstance(p,list) and all(isinstance(e,dict) for e in p))
+        if events is None:return dict(done,status='request_failed')
+        chosen=[e['id'] for e in events if re.fullmatch(r'[0-9a-f]{32}',str(e.get('id'))) and wanted(e)]
+        for event_id in chosen[:MAX_MATCHES]:
+            if done['remaining'] is None or done['remaining']-PLAYER_COST<KEEP_CREDITS:
+                return dict(done,status='quota_kept')
+            odds=get(client,f'{EVENTS_URL}/{event_id}/odds',PLAYER_PARAMS,event_id,
+                     lambda p:isinstance(p,dict) and p.get('id')==event_id and isinstance(p.get('bookmakers'),list))
+            if odds is None:return dict(done,status='request_failed')
+            done['matches']+=bool(odds['bookmakers'])
+    return done
