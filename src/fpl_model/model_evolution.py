@@ -23,12 +23,15 @@ class EvolutionConfig:
             raise ValueError('Positive recent match window required')
         if any(not math.isfinite(v) or v<=0 for v in (self.half_life_matches,self.role_prior_games,self.transition_prior_games)):
             raise ValueError('Positive finite role assumptions required')
-        if self.minutes_method not in ('recent_role_v1','role_transitions_v2','minutes_v2','minutes_v3'):raise ValueError('Unknown minutes method')
+        if self.minutes_method not in ('recent_role_v1','role_transitions_v2','minutes_v2','minutes_v3','model_v4'):raise ValueError('Unknown minutes method')
         if type(self.shared_goals) is not bool:raise ValueError('shared_goals must be boolean')
-        if self.minutes_method in ('minutes_v2','minutes_v3') and self.shared_goals:raise ValueError('Minutes v2 changes minutes only; shared goals must be off')
+        if self.minutes_method in ('minutes_v2','minutes_v3','model_v4') and self.shared_goals:raise ValueError('Minutes v2 changes minutes only; shared goals must be off')
 
     @property
     def version(self):
+        if self.minutes_method=='model_v4':
+            from fpl_model.model_v4 import VERSION
+            return VERSION
         if self.minutes_method=='minutes_v3':
             from fpl_model.minutes_v3 import VERSION
             return VERSION
@@ -43,6 +46,11 @@ class EvolutionConfig:
 def model_v3():
     """The settings behind the advice on Mit hold and in the autopilot."""
     return EvolutionConfig(shared_goals=False, minutes_method='minutes_v3')
+
+
+def model_v4():
+    """The learned model with exact point distributions (notes/model_v4.md)."""
+    return EvolutionConfig(shared_goals=False, minutes_method='model_v4')
 
 
 def position_priors(players, histories, past, config):

@@ -104,7 +104,8 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
                                        and utc(r['available_at']) <= cutoff))]
     params = {}; explanations = {}; original_params = {}; match_audit=[]
     strength = None; ahead = 0
-    if evolution and evolution.minutes_method=='minutes_v3':
+    v4 = None; pending = []
+    if evolution and evolution.minutes_method in ('minutes_v3','model_v4'):
         from fpl_model.minutes_v3 import apply_minutes_v3
         from fpl_model.team_strength import fit_strength, fixture_means
         strength = fit_strength(histories,past)
@@ -127,8 +128,14 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
         priors=(build_role_priors(pool,histories,past,config,evolution)
                 if evolution.minutes_method=='role_transitions_v2' else
                 minutes_v2_priors(pool,histories,past,config)
-                if evolution.minutes_method in ('minutes_v2','minutes_v3') else
+                if evolution.minutes_method in ('minutes_v2','minutes_v3','model_v4') else
                 position_priors(pool,histories,past,config))
+    if evolution and evolution.minutes_method=='model_v4':
+        from fpl_model.model_v4 import Forecast, draw
+        # Team-mates outside this forecast still compete for the same places.
+        squad = data.get('role_prior_players',players)
+        whole = {p['id'] for p in squad if history_window(rows_by_player.get(p['id'],[]),past,p['team'])['usable']}
+        v4 = Forecast(data,event,squad,histories,past,whole,ahead)
     for p in players:
         own=rows_by_player.get(p['id'],[])
         coverage=history_window(own,past,p['team'])
@@ -142,8 +149,9 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
         if not coverage['usable']:
             par['fallbacks']=sorted(set(par['fallbacks']+[coverage['state']]))
         if evolution:
-            if evolution.minutes_method=='minutes_v3':
+            if evolution.minutes_method in ('minutes_v3','model_v4'):
                 apply_minutes_v3(par,own if coverage['usable'] else [],priors[p['element_type']],ahead=ahead)
+                if v4: v4.apply_minutes(par,p['id'])
             elif evolution.minutes_method=='minutes_v2':
                 apply_minutes_v2(par,own if coverage['usable'] else [],priors[p['element_type']])
             elif evolution.minutes_method=='role_transitions_v2':apply_role_transition(par,priors.get(p['id']))
@@ -213,6 +221,15 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
             times = goal_times[opponent]
             attack_factor = (lambdas[own_team_idx]/((config.home_goals+config.away_goals)/2) if player_factors is None
                              else player_factors[own_team_idx])*config.attack_scale
+            if v4 and p['id'] in v4.players:
+                # Drawn together below, from the exact distribution of each player.
+                pending.append(dict(index=i,player_id=p['id'],team=p['team'],fixture_id=f['id'],times=times,home=own_team_idx==0,
+                    own=lambdas[own_team_idx],opponent=lambdas[1-own_team_idx],factor=attack_factor,attack=context[own_team_idx]['team_attack']))
+                explanations[p['id']]['fixtures'].append(dict(**context[own_team_idx],fixture_id=f['id'],opponent_team_id=opponent,
+                    home=own_team_idx==0,own_goal_mean=lambdas[own_team_idx],opponent_goal_mean=lambdas[1-own_team_idx],
+                    league_goal_base=(config.home_goals+config.away_goals)/2,attack_scale=config.attack_scale,attack_factor=attack_factor,
+                    **({'odds_blend':blend} if market is not None else {})))
+                continue
             original=original_params[p['id']]
             state={}
             draw_par=dict(par,goals=original['goals'],assists=original['assists']) if (season_prior_config or assist_config) else par
@@ -281,6 +298,10 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
                 detail['shared_goals']=dict(method='on_pitch_allocation_v1',
                     goal_source='odds' if f['id'] in overrides else 'baseline_team_goals',
                     own_goals_policy='omitted_in_joint_experiment')
+    if pending:
+        for m,(mins,pts,components) in zip(pending,draw(v4,pending,params,rng,draws)):
+            points[:,m['index']] += pts; minutes[:,m['index']] += mins
+            for key,value in components.items(): explanations[m['player_id']]['point_components'][key]+=value
     for i,p in enumerate(players):
         if bonus_model:
             explanations[p['id']]['conditional_bonus']={k:bonus_model[k] for k in

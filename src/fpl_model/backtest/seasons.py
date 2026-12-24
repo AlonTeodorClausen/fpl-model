@@ -23,16 +23,22 @@ from fpl_model.simulation import simulate
 SEASONS = ('2023-24', '2024-25', '2025-26')
 POSITIONS = {'GK': 1, 'GKP': 1, 'DEF': 2, 'MID': 3, 'FWD': 4}
 RATES = ('expected_goals', 'expected_assists', 'saves', 'yellow_cards', 'red_cards', 'own_goals',
-         'penalties_missed', 'penalties_saved', 'bonus', 'defensive_contribution')
+         'penalties_missed', 'penalties_saved', 'bonus', 'defensive_contribution', 'goals_scored', 'assists', 'threat',
+         'creativity', 'influence', 'bps', 'goals_conceded', 'transfers_balance')
 
 
-def load_season(root, season):
-    """Rows, fixtures and rounds of one finished season; refuses inconsistent files."""
+def load_season(root, season, first_event=1):
+    """Rows, fixtures and rounds of one finished season; refuses inconsistent files.
+
+    `first_event` drops earlier rounds entirely: 2022-23 has no starts or xG before GW16.
+    """
     folder = Path(root)/season
     rows = pd.read_csv(folder/'gws/merged_gw.csv', low_memory=False)
     fixtures = pd.read_csv(folder/'fixtures.csv')
     raw = pd.read_csv(folder/'players_raw.csv', low_memory=False)
     rows = rows[rows.position.isin(POSITIONS)].drop_duplicates()
+    fixtures = fixtures[fixtures.event >= first_event]
+    rows = rows[rows.fixture.isin(fixtures.id)]
     if rows.duplicated(['element', 'fixture']).any():
         raise ValueError(f'{season}: samme spiller har to forskellige rækker i en kamp.')
     if not fixtures.finished.all() or rows.isna()[['minutes', 'starts', 'value', 'kickoff_time']].any().any():
@@ -52,8 +58,8 @@ def load_season(root, season):
         row.update({k: float(r[k]) for k in RATES if k in r})
         histories.append(row)
     latest = rows.drop_duplicates('element', keep='last')
-    names = dict(zip(raw.id, raw.web_name))
-    players = [dict(id=int(e), element_type=POSITIONS[p], web_name=str(names.get(e, n)))
+    names, codes = dict(zip(raw.id, raw.web_name)), dict(zip(raw.id, raw.code)) if 'code' in raw else {}
+    players = [dict(id=int(e), code=int(codes.get(e, 0)), element_type=POSITIONS[p], web_name=str(names.get(e, n)))
                for e, p, n in zip(latest.element, latest.position, latest.name)]
     games = [dict(id=int(f['id']), event=int(f['event']), team_h=int(f['team_h']), team_a=int(f['team_a']),
                   kickoff_time=f['kickoff_time'], finished=True, team_h_score=int(f['team_h_score']),
@@ -68,6 +74,33 @@ def load_season(root, season):
         by_round[h['player_id'], h['event']].append(h)
     return dict(season=season, players=players, fixtures=games, events=events, histories=histories,
                 by_player=dict(by_player), by_round=dict(by_round), has_defence=has_defence)
+
+
+def from_snapshot(data):
+    """The finished rounds of the running season from an official snapshot, in the same shape as `load_season`."""
+    done = {e['id'] for e in data['events'] if e.get('finished')}
+    fixtures = [dict(id=f['id'], event=f['event'], team_h=f['team_h'], team_a=f['team_a'], kickoff_time=f['kickoff_time'], finished=True,
+                     team_h_score=f['team_h_score'], team_a_score=f['team_a_score'])
+                for f in data['fixtures'] if f.get('event') in done and f.get('finished')]
+    played, histories = {f['id'] for f in fixtures}, []
+    for r in data['histories']:
+        if r['fixture_id'] not in played or r.get('label_state') != 'final':
+            continue
+        source = r['official_history']
+        histories.append(dict(player_id=r['player_id'], fixture_id=r['fixture_id'], event=r['event'], team_id=r['team_id'],
+                              kickoff_time=r['kickoff_time'], minutes=r['minutes'], starts=r['starts'], total_points=r['total_points'],
+                              label_state='final', price=source['value'], selected=source['selected'], available_at=r['kickoff_time'],
+                              **{k: float(source[k]) for k in RATES}))
+    histories.sort(key=lambda r: (utc(r['kickoff_time']), r['fixture_id'], r['player_id']))
+    by_player, by_round = defaultdict(list), defaultdict(list)
+    for h in histories:
+        by_player[h['player_id']].append(h)
+        by_round[h['player_id'], h['event']].append(h)
+    players = [dict(id=p['id'], code=p['code'], element_type=p['element_type'], web_name=p['web_name'])
+               for p in data['players'] if p['id'] in by_player]
+    events = [dict(id=e['id'], deadline_time=e['deadline_time']) for e in data['events'] if e['id'] in done]
+    return dict(season=data['season'], players=players, fixtures=fixtures, events=events, histories=histories,
+                by_player=dict(by_player), by_round=dict(by_round), has_defence=True)
 
 
 def origin_view(data, event):
