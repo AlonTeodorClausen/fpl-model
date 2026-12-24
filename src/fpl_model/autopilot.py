@@ -37,6 +37,8 @@ from fpl_model.transfer_planner import forecast_bundle, save_report
 SEASON = '2026-2027'
 # Fixed settings, recorded in notes/evaluation_protocol.md.
 HORIZON, DRAWS, SEED, MAX_PER_GW, MAX_TOTAL = 4, 3000, 42, 2, 4
+# Per plan. Nobody waits for this run, and a slower machine must find the same plans.
+SEARCH_SECONDS = 300
 FORECAST_WINDOW = timedelta(hours=36)  # save forecasts this close to a deadline
 REFRESH_AFTER = timedelta(hours=3)     # a newer saved run than this is recent enough
 CHECK_RESULTS_EVERY = timedelta(hours=20)
@@ -216,7 +218,9 @@ def advice(report):
     rows = report['players_by_event']
     names = {r['player_id']: r['name'] for r in rows.get(event, rows.get(str(event)))}
     lineup = plan['lineups'].get(event, plan['lineups'].get(str(event)))
-    return dict(event=event, model=report['forecast']['model_version'].split('__')[0],
+    searched = (all((p.get('solver') or {}).get('status', 'optimal') == 'optimal' for p in report['packages'])
+                and not any('tidsgrænse' in u['reason'] for u in report.get('unavailable_packages') or []))
+    return dict(event=event, searched=searched, model=report['forecast']['model_version'].split('__')[0],
                 # A free hit or wildcard is a new squad, not a list of transfers.
                 sell=[] if step.get('chip') in REBUILDS else [names[i] for i in step['out']],
                 buy=[] if step.get('chip') in REBUILDS else [names[i] for i in step['in']],
@@ -287,9 +291,9 @@ def run(root, *, entry_id, now=None, force=False, log=print, request_interval=.5
                                          market=market if family in dict(WITH_ODDS) else None)
                 advises = family in (ADVICE_MODEL, ODDS_MODEL)
                 # Only the advice plans chips; v3 is asked too, for a second opinion.
-                chips = (plan_chips(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL)
+                chips = (plan_chips(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL, time_limit=SEARCH_SECONDS)
                          if advises or family == PREVIOUS_MODEL else None)
-                report = compare_sequences(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL,
+                report = compare_sequences(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL, time_limit=SEARCH_SECONDS,
                                            chip_plan={int(e): c for e, c in chips['chosen']['chips'].items()} if chips and advises else {})
                 if chips:
                     report['chip_advice'] = dict(chips, other=other) if advises else chips
@@ -363,6 +367,8 @@ def briefing(state):
                 lines.append(f"- I testen holdt cirka {GAIN_KEPT[main['model']]*100:.0f} % af den lovede gevinst")
         lines += [f"- Anfører: **{main['captain']}** (vice: {main['vice_captain']})",
                   f"- Bænk: {', '.join(main['bench'])}"]
+        if not main.get('searched', True):
+            lines.append('- Søgningen nåede ikke alle planer, så der kan findes en bedre. Tjek på siden Justér')
         odds = state.get('odds') or {}
         if main['model'] == ODDS_MODEL and odds['used'] < odds['matches']:
             lines.append(f"- Odds dækker {odds['used']} af {odds['matches']} kampe; resten regnes uden")

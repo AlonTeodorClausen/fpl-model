@@ -123,3 +123,19 @@ def test_briefing_names_the_chip_to_use_now_and_drops_the_transfer_only_claim():
     assert 'Brug Bench Boost i GW17' in text and 'af den lovede gevinst' not in text and 'udløber:' not in text
     rebuilt = briefing(dict(base, forecasts=[dict(main, sell=[], buy=[], chip='free_hit')]))
     assert rebuilt.startswith('# GW17: brug Free Hit')
+
+
+def test_a_search_that_ran_out_of_time_is_said_in_the_briefing():
+    def report(status='optimal', reason='Dette antal transfers nu kræver pointfradrag.'):
+        step = dict(event=17, **{'out': [1], 'in': [2]}, bank_after=5, remaining=0)
+        plan = dict(plan_id='p', steps=[step], per_gw=[dict(gain_mean=1, p_beat_hold=.6, gain_p10=-1, gain_p90=3, mean=50)],
+                    lineups={17: dict(captain=1, vice_captain=2, starters=[1], bench=[2])}, total_gain=2, solver=dict(status=status))
+        return dict(packages=[plan], recommendation=dict(plan_id='p'), forecast=dict(model_version='component_v4__x'),
+                    players_by_event={17: [dict(player_id=1, name='A'), dict(player_id=2, name='B')]},
+                    unavailable_packages=[dict(reason=reason)])
+    assert autopilot.advice(report())['searched'] is True
+    assert autopilot.advice(report('feasible_time_limit'))['searched'] is False
+    late = autopilot.advice(report(reason='Ingen plan fundet inden solverens tidsgrænse.'))
+    assert late['searched'] is False
+    whole = lambda forecast: briefing(dict(state(), forecasts=[forecast]))
+    assert 'nåede ikke alle planer' in whole(late) and 'nåede ikke' not in whole(autopilot.advice(report()))
