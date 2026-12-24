@@ -65,3 +65,55 @@ Modellen er låst: ingen tal må ændres, efter testen er set.
 v4 med odds vises ved siden af med samme vægt som i v3 (halvdelen).
 
 Forbehold: 2025/26 har tidligere afgjort v3 og oddsene, så sæsonen er ikke helt frisk. v4's dele er ikke valgt ud fra den. Test B er frisk, men lille. Den endelige dom er de kommende runder.
+
+## Resultat, kørt én gang 24. december 2026
+
+**Test A, 2025/26: bestået** (`artifacts/model_v4_backtest/finished_20261224T102521Z`, reglerne i commit `80e9ae2`). 23.106 spillerrunder, heraf 4.657 for faste spillere.
+
+| | v3 | v3 med odds | v4 | v4 med odds |
+|---|---:|---:|---:|---:|
+| CRPS, faste spillere | 1,5788 | 1,5690 | 1,5574 | **1,5492** |
+| CRPS, alle | 0,6498 | 0,6475 | 0,6405 | **0,6387** |
+| RMSE, faste spillere | 3,153 | 3,140 | 3,141 | **3,130** |
+| RMSE, alle | 1,952 | 1,947 | 1,941 | **1,937** |
+| 80 %-dækning, faste | 0,845 | 0,848 | 0,879 | 0,881 |
+
+| Forskel i CRPS, faste spillere | Snit | 95 % | Bedre i |
+|---|---:|---:|---:|
+| v4 minus v3 | −0,0210 | −0,0269 til −0,0153 | 30 af 35 |
+| v4 med odds minus v3 med odds | −0,0194 | −0,0252 til −0,0136 | 30 af 35 |
+| v4 med odds minus v4 | −0,0082 | −0,0119 til −0,0044 | 26 af 35 |
+
+På samme rækker har simpelt gennemsnit RMSE 2,092 og den tidligere model 2,050 for alle spillere.
+
+**Test B, denne sæson GW4–16: bestået** (`artifacts/model_v4_backtest/running_20261224T102505Z`). Faste spillere: 1,6246 mod 1,6032, forskel −0,0219 (−0,0315 til −0,0130), bedre i 11 af 13 runder. RMSE 3,168 mod 3,156. Forsvarere blev ikke bedre (1,658 mod 1,662); v4 giver dem i snit 0,15 point for lidt i denne sæson, v3 0,02.
+
+**Transferspillet 2025/26, 20 hold** (`artifacts/season_replay/20261224T102532Z`):
+
+| Strategi | Point GW5–38 | Andel af lovet gevinst, der holdt |
+|---|---:|---:|
+| Ingen transfers | 1586 | |
+| Simpel form | 1819 | 16 % |
+| v3 | 1854 | 55 % |
+| v3 med odds | 1867 | 58 % |
+| v4 | 1914 | 90 % |
+| v4 med odds | 1922 | 94 % |
+
+- v4 mod v3: +60 (95 % −44 til +156), bedst for 16 af 20 hold. Sandsynligt, men ikke sikkert.
+- v4 mod simpel form: +95 (95 % +19 til +170), bedst for 17 af 20 hold.
+- v4 med odds mod v4: +8 (95 % −37 til +52). Kan være held.
+
+På udviklingssæsonerne holdt 85–102 % af v4's lovede gevinst, så "cirka 90 %" er et rimeligt tal.
+
+## Hvad betyder det?
+
+- **Forbedringen er sikker, men ikke stor.** Fejlen på hele pointfordelingen er 1,3 % mindre for faste spillere og 1,4 % mindre for alle. Med odds er den 1,9 % mindre end v3 uden odds.
+- **v3 undervurderede angribere** med 0,3–0,5 point pr. runde i alle fire sæsoner. Det er stort set væk i de færdige sæsoner og mere end halveret i denne.
+- **De 15 højest spåede spillere** gav nogenlunde det samme i v3 og v4. Fremskridtet ligger mest i spredningen og i spillerne lige under toppen.
+- **Startopstillingen** er stadig den største kendte fejlkilde.
+
+## I appen
+
+- Spillere med for lidt eller ufuldstændig historik bruger v3 inde i v4.
+- `model_v4.npz` indeholder kun tal: vægte, træer og sidste sæsons tal pr. spiller. Den laves med `scripts/train_model_v4.py`. Før næste sæson skal den laves igen med denne sæson som den seneste.
+- Forskel fra testen: appen ganger FPL's spillechance på til sidst, og odds kommer tættere på deadline.

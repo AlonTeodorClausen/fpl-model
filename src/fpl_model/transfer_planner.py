@@ -82,8 +82,8 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
     from fpl_model.attacking_odds import variant_version
     variant_version(odds_scope)
     if market is not None:
-        from fpl_model.model_evolution import model_v3
-        if evolution!=model_v3() or odds is not None:raise ValueError('The odds blend builds on model v3 only')
+        from fpl_model.model_evolution import model_v3, model_v4
+        if evolution not in (model_v3(),model_v4()) or odds is not None:raise ValueError('The odds blend builds on model v3 and v4 only')
     if assist_config is not None and any(x is not None for x in (evolution,set_piece_config,bonus_config,season_prior_config)):
         raise ValueError('Assist correction is an isolated experiment')
     if season_prior_config is not None and any(x is not None for x in (evolution,set_piece_config,bonus_config)):
@@ -122,7 +122,8 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
         raise ValueError('Transferregler i snapshot er ændret; kræver eksplicit understøttelse.')
     code_root = Path(__file__).parent
     files = ['transfer_planner.py','models/baseline.py','simulation.py','scoring.py',
-             'history_coverage.py','attacking_odds.py','diagnostics.py','defensive_odds.py','odds_api_markets.py','availability.py','model_evolution.py','role_minutes.py','set_piece_roles.py','conditional_bonus.py','season_priors.py','assist_correction.py','minutes_v2.py','minutes_v3.py','minutes_v3.json','team_strength.py','market_blend.py']
+             'history_coverage.py','attacking_odds.py','diagnostics.py','defensive_odds.py','odds_api_markets.py','availability.py','model_evolution.py','role_minutes.py','set_piece_roles.py','conditional_bonus.py','season_priors.py','assist_correction.py','minutes_v2.py','minutes_v3.py','minutes_v3.json','team_strength.py','market_blend.py',
+             'model_v4.py','model_v4.npz','player_signals.py','exact_points.py','learners.py']
     code = {name: hashlib.sha256((code_root/name).read_bytes()).hexdigest() for name in files}
     key = hashlib.sha256(_json(dict(data=data, events=events, config=asdict(config), origin=origin.isoformat(),
                                    draws=draws, seed=seed, odds=odds, market=market, code=code, availability=availability,
@@ -157,11 +158,12 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
         metadata['role_assumptions']=role_assumptions
         metadata['limitations']=['Independent minutes: no coherent team XI. Injury/return assumptions are not calibrated.',
             'Bonus still marginal. Own goals omitted.' if evolution.shared_goals else
+            'Players with an incomplete record use model v3. Goals are not shared between team-mates.' if evolution.minutes_method=='model_v4' else
             'Only playing time changes; per-minute event rates and scoring unchanged. Incomplete history retains baseline.']
     if market is not None:
-        from fpl_model.market_blend import VERSION as market_version
+        from fpl_model.market_blend import SUFFIX
         if market['event']!=events[0]:raise ValueError('Odds must belong to the first forecast round')
-        metadata['model_version']=market_version
+        metadata['model_version']=evolution.version+SUFFIX
         metadata['market']=dict(market,goals={str(k):list(v) for k,v in market['goals'].items()},missing={str(k):v for k,v in market['missing'].items()})
         metadata['limitations'].append('Odds er halvdelen af holdenes forventede mål i første runde. Senere runder bruger den styrke, oddsene pegede på. Spilletid er uændret.')
     if set_piece_config is not None:

@@ -41,7 +41,7 @@ def test_week_checklist_counts_last_run_before_deadline_per_model():
     row = lambda model, event, created: dict(path=Path('x'), model=model, event=event,
                                              deadline_at=None, created_at=created)
     deadline = '2026-12-26T11:00:00Z'
-    reports = [row('component_v3', 17, '2026-12-25T10:00:00Z'),
+    reports = [row('component_v4', 17, '2026-12-25T10:00:00Z'), row('component_v3', 17, '2026-12-25T10:00:00Z'),
                row('component_baseline_v1', 17, '2026-12-27T10:00:00Z'),  # after deadline: does not count
                row('component_baseline_v1', 11, '2026-11-20T10:00:00Z')]
     steps = week_checklist(event=17, deadline_at=deadline, last_finished_event=16, data_ready=True,

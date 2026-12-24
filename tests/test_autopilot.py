@@ -24,12 +24,14 @@ def test_due_only_near_deadline_after_deadline_or_while_waiting_for_results():
     assert due(passed, NOW) == 'en deadline er passeret siden sidst'
 
 
-def test_v3_gives_the_advice_and_the_earlier_model_is_always_saved_too():
-    from fpl_model.saved_reports import ADVICE_MODEL
+def test_v4_gives_the_advice_and_the_earlier_models_are_always_saved_too():
+    from fpl_model.saved_reports import ADVICE_MODEL, ODDS_MODEL, PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL
     from fpl_model.ui.forecast_controls import standard_forecast_settings
-    (first, settings), (second, reference) = autopilot.MODELS
-    assert first == ADVICE_MODEL == settings().version == 'component_v3'
-    assert second == 'component_baseline_v1' and reference() is None
+    (first, settings), (second, previous), (third, reference) = autopilot.MODELS
+    assert first == ADVICE_MODEL == settings().version == 'component_v4'
+    assert second == PREVIOUS_MODEL == previous().version == 'component_v3'
+    assert third == 'component_baseline_v1' and reference() is None
+    assert {m: s().version for m, s in autopilot.WITH_ODDS} == {ODDS_MODEL: ADVICE_MODEL, PREVIOUS_ODDS_MODEL: PREVIOUS_MODEL}
     assert standard_forecast_settings()['evolution'] == settings()
 
 
@@ -78,7 +80,7 @@ def test_team_is_rebuilt_when_old_kept_when_confirmed_and_refused_when_unclear(t
 
 
 def state(**changes):
-    plan = dict(event=17, model='component_v3', sell=['A'], buy=['B'], gain_next=1.24, p_beat=.56,
+    plan = dict(event=17, model='component_v4', sell=['A'], buy=['B'], gain_next=1.24, p_beat=.56,
                 gain_p10=-5.0, gain_p90=7.0, gain_horizon=3.1, horizon=[17, 18, 19, 20], bank_after=4,
                 free_transfers_left=0, captain='C', vice_captain='D', starters=[], bench=['E'], expected_points=60)
     return dict(dict(problem=None, forecasts=[plan, dict(plan, model='component_baseline_v1', sell=[], buy=[])],
@@ -93,7 +95,7 @@ def test_briefing_leads_with_the_decision_and_warns_about_expiring_chips():
     assert text.startswith('# GW17: Sælg A · køb B')
     assert '+1,2 point' in text and '56 %' in text and '−5 til +7' in text
     assert 'Tidligere model (sammenligning) beholder holdet, anfører C' in text
-    assert 'cirka 55 % af den lovede gevinst' in text
+    assert 'cirka 90 % af den lovede gevinst' in text
     assert 'senest i GW19 (3 runder tilbage)' in text and 'A (Knæ)' in text
     assert 'udløber' not in briefing(state(next_event=10))
 
@@ -106,9 +108,9 @@ def test_briefing_says_plainly_when_there_is_no_forecast():
 def test_briefing_reports_the_advice_that_was_given_in_each_round():
     row = lambda event, model, points: dict(event=event, model=model, suggested=points, hold=50., predicted_gain=2.)
     text = briefing(state(reviews=[row(16, 'component_baseline_v1', 48.), row(17, 'component_baseline_v1', 40.),
-                                   row(17, 'component_v3', 57.)]))
+                                   row(17, 'component_v3', 57.), row(18, 'component_v3', 41.), row(18, 'component_v4', 58.)]))
     assert 'GW16 bagefter:** forslaget gav 48' in text and 'GW17 bagefter:** forslaget gav 57' in text
-    assert 'gav 40' not in text
+    assert 'GW18 bagefter:** forslaget gav 58' in text and 'gav 40' not in text and 'gav 41' not in text
 
 
 def test_briefing_names_the_chip_to_use_now_and_drops_the_transfer_only_claim():

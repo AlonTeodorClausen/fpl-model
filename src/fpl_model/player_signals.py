@@ -68,7 +68,6 @@ def player_table(players, histories, past, usable, previous):
     own = defaultdict(list)
     for r in histories:
         own[r['player_id']].append(r)
-    price = {}
     records = []
     for p in players:
         rows = own.get(p['id'], [])
@@ -84,8 +83,8 @@ def player_table(players, histories, past, usable, previous):
         mean = lambda x, w: (x*w).sum()/w.sum()
         full = (start == 1) & (minutes >= FULL_MATCH)
         early, sub = (start == 1) & ~full, (start == 0) & (minutes > 0)
-        pos, now = p['element_type'], p['now_cost']/10
         worth = [_value(r, 'price')/10 for r in rows]
+        pos, now = p['element_type'], p['now_cost']/10 if p.get('now_cost') else worth[0]
         owned, balance = _value(rows[0], 'selected'), _value(rows[0], 'transfers_balance')
         missed = next((k for k, v in enumerate(played) if v), n)
         last = previous.get(p.get('code'))

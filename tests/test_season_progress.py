@@ -11,7 +11,7 @@ from test_home import markup
 from test_my_team_app import setup
 
 APP = str(Path(__file__).resolve().parents[1]/'app.py')
-OLD, NEW = 'component_baseline_v1', 'component_v3'
+OLD, PREVIOUS, NEW = 'component_baseline_v1', 'component_v3', 'component_v4'
 
 
 def week(event, points, cost=0, total=0, rank=2_000_000, top='18'):
@@ -64,11 +64,13 @@ def test_record_counts_the_last_forecast_before_the_deadline_for_each_model(tmp_
     assert list(best) == [(17, OLD)] and best[17, OLD]['error'] == 1.2 and best[17, OLD]['gain'] == -10
     assert duel(best)[0] == dict(event=17, new=None, old=None)
     review(tmp_path, 'e', 17, NEW, '2026-12-26T09:00:00Z', crps=.6)
+    review(tmp_path, 'f', 17, PREVIOUS, '2026-12-26T09:00:00Z', crps=.65)
     best = scored_reviews(tmp_path)
     assert [r['model'] for r in model_record(best)] == [NEW]
-    assert duel(best)[0] == dict(event=17, new=.6, old=.7)
+    assert duel(best)[0] == dict(event=17, new=.6, old=.65)
+    assert duel(best, model=PREVIOUS, against=OLD)[0] == dict(event=17, new=.65, old=.7)
     html = progress.duel_html(duel(best))
-    assert html.count('Model v3 bedst') == 1 and html.count('Ikke afgjort') == 3 and '0,600 mod 0,700' in html
+    assert html.count('Model v4 bedst') == 1 and html.count('Ikke afgjort') == 3 and '0,600 mod 0,650' in html
 
 
 def test_error_chart_leaves_rounds_without_a_forecast_open():
@@ -96,7 +98,7 @@ def test_page_shows_season_and_record(monkeypatch, tmp_path):
     assert not app.exception
     assert 'Top 18 % efter 2 runder' in markup(app) and '+10 point' in markup(app) and 'din bedste sæson' in markup(app)
     assert [s.value for s in app.subheader] == ['Placering', 'Point mod gennemsnittet', 'Sæson for sæson', 'Prognosens fejl pr. spiller',
-                                               'Hvad rådene gav', 'Model v3 mod den gamle, GW17–20']
+                                               'Hvad rådene gav', 'Model v4 mod v3, GW17–20']
     assert any(c.value.startswith('−26 point i GW6') for c in app.caption)
     assert len(app.dataframe[0].value) == 2
 

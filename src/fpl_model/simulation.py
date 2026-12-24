@@ -117,7 +117,7 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
             if market['event']!=origin: raise ValueError('Odds must belong to the first forecast round')
             moved = carried(strength,market,data['fixtures'])
     elif market is not None:
-        raise ValueError('The odds blend builds on model v3 only')
+        raise ValueError('The odds blend builds on model v3 and v4 only')
     rows_by_player = {}
     for r in histories: rows_by_player.setdefault(r['player_id'],[]).append(r)
     if evolution:

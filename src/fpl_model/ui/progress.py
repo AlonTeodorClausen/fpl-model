@@ -111,7 +111,7 @@ def error_chart(record):
             .encode(tooltip=tips(('name', 'Prognose'), ('shown', 'Fejl pr. spiller'), ('made_by', 'Beregnet af'))))
 
 
-def duel_html(rows, new='Model v3', old='Den gamle'):
+def duel_html(rows, new='Model v4', old='Model v3'):
     cells = ''
     for r in rows:
         if r['new'] is None:
@@ -171,14 +171,14 @@ def show_model(best):
                           label={r['event'] for r in advised}))
         earlier = [r for r in record if r['model'] != ADVICE_MODEL]
         if earlier:
-            st.caption(f'{_span(earlier)} er beregnet med den tidligere model. '
+            st.caption(f'{_span(earlier)} er beregnet med en tidligere model. '
                        + (f"GW{worst['event']} alene gav {points(worst['gain'], sign=True)}, og så få runder kan ikke afgøre, om rådene er gode. " if advised else '')
                        + 'Runder uden en gemt prognose er ikke med.')
     rows = duel(best)
     done = [r for r in rows if r['new'] is not None]
-    st.subheader(f"Model v3 mod den gamle, GW{rows[0]['event']}–{rows[-1]['event']}", anchor=False)
+    st.subheader(f"Model v4 mod v3, GW{rows[0]['event']}–{rows[-1]['event']}", anchor=False)
     st.caption('Runderne blev valgt på forhånd, så ingen kan vælge dem, der passer bedst. '
-               + (f"v3 er foran i {sum(r['new'] < r['old'] for r in done)} af {len(done)} runder. " if done else '')
+               + (f"v4 er foran i {sum(r['new'] < r['old'] for r in done)} af {len(done)} runder. " if done else '')
                + f"Dommen falder efter GW{rows[-1]['event']}.")
     st.html(duel_html(rows))
     if any(model == ODDS_MODEL for _, model in best):

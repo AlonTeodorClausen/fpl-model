@@ -10,7 +10,8 @@ from pathlib import Path
 from fpl_model.forecast_review import STANDARD_MODEL, model_family
 from fpl_model.label_contracts import utc
 from fpl_model.public_economy import CHIP_NAMES
-from fpl_model.saved_reports import ADVICE_MODEL, ASSESSMENT_EVENTS, HOME_MODELS, ODDS_MODEL
+from fpl_model.saved_reports import (ADVICE_MODEL, ASSESSMENT_EVENTS, HOME_MODELS, ODDS_MODEL, PREVIOUS_MODEL,
+                                     PREVIOUS_ODDS_MODEL)
 
 
 def latest_history(raw_root, entry_id=None):
@@ -90,11 +91,11 @@ def scored_reviews(root):
 
 def model_record(best):
     """One row per round for the model that gave the advice: the current one where it has a score."""
-    order = (ADVICE_MODEL, STANDARD_MODEL, ODDS_MODEL)
+    order = (ADVICE_MODEL, PREVIOUS_MODEL, STANDARD_MODEL, ODDS_MODEL, PREVIOUS_ODDS_MODEL)
     return [next(best[e, m] for m in order if (e, m) in best) for e in sorted({event for event, _ in best})]
 
 
-def duel(best, events=ASSESSMENT_EVENTS, *, model=ADVICE_MODEL, against=STANDARD_MODEL):
+def duel(best, events=ASSESSMENT_EVENTS, *, model=ADVICE_MODEL, against=PREVIOUS_MODEL):
     """Two models on the rounds fixed in advance. Lower error is better."""
     rows = []
     for event in events:

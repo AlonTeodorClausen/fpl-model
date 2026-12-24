@@ -257,7 +257,7 @@ def test_decision_card_says_how_much_of_the_gain_usually_holds():
     from fpl_model.ui.presentation import decision_card_html
 
     decision = dict(count=1, out=[1], **{'in': [2]}, next_gw_gain=1., horizon_gain=4., bank_after=0, hits=0,
-                    model='component_v3__short_doubt_scenario_v1')
-    assert 'cirka 55 % af den lovede gevinst' in decision_card_html(decision, event=17, names=lambda _: 'A')
-    assert 'Regn med mindre' not in decision_card_html(dict(decision, model='ukendt'), event=17, names=lambda _: 'A')
-    assert 'Regn med mindre' not in decision_card_html(dict(decision, horizon_gain=0.), event=17, names=lambda _: 'A')
+                    model='component_v4__short_doubt_scenario_v1')
+    assert 'cirka 90 % af den lovede gevinst' in decision_card_html(decision, event=17, names=lambda _: 'A')
+    assert 'af den lovede gevinst' not in decision_card_html(dict(decision, model='ukendt'), event=17, names=lambda _: 'A')
+    assert 'af den lovede gevinst' not in decision_card_html(dict(decision, horizon_gain=0.), event=17, names=lambda _: 'A')

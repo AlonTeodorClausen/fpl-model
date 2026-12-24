@@ -89,6 +89,8 @@ def test_lines_name_the_round_the_gain_and_doubt_between_models():
     assert second.startswith('**Gem Free Hit til GW19 som forsikring.**')
     disagree = chip_lines(advice(other=dict(chips=dict(bench_boost=dict(event=19)))), 17)[0]
     assert 'foretrækker GW19, så valget er tæt' in disagree
+    named = lambda model: chip_lines(advice(other=dict(model=model, chips=dict(bench_boost=dict(event=19)))), 17)[0]
+    assert 'Model v3 foretrækker GW19' in named('component_v3') and 'Den tidligere model foretrækker GW19' in named('component_baseline_v1')
     unused = advice(chips=dict(free_hit=dict(event=None, gain=None, rounds={})))
     assert 'ikke ud til at give flere point' in chip_lines(unused, 17)[0]
     assert chip_lines(None, 17) == []

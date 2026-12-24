@@ -99,7 +99,7 @@ def test_app_exposes_explicit_attack_scope_without_network(monkeypatch,tmp_path)
     open_tool(app, 'analyse')
     next(w for w in app.radio if w.label=='Analysevisning').set_value('Transferlaboratorium').run(timeout=30)
     model=next(w for w in app.selectbox if w.label=='Prognosemodel')
-    assert model.value=='Model v3 · bruges på Mit hold'
+    assert model.value=='Model v4 · bruges på Mit hold'
     model.set_value('Odds til angreb og forsvar · William Hill').run()
     next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run(timeout=60)
     assert not app.exception
