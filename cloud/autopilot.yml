@@ -15,6 +15,10 @@ on:
         description: Kør, selv om der ikke er noget at gøre
         type: boolean
         default: false
+      besked:
+        description: Skriv rådet til mig nu, selv om deadline er langt væk
+        type: boolean
+        default: false
 
 concurrency:
   group: autopilot
@@ -50,4 +54,5 @@ jobs:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           MAPPE: ${{ vars.PROJEKTMAPPE }}
           TVING: ${{ inputs.tving && '--force' || '' }}
-        run: cd "$MAPPE" && python scripts/cloud_autopilot.py $TVING
+          BESKED: ${{ inputs.besked && '--message' || '' }}
+        run: cd "$MAPPE" && python scripts/cloud_autopilot.py $TVING $BESKED

@@ -164,6 +164,7 @@ def test_a_round_gives_one_message_then_only_changes_and_the_last_run(tmp_path):
     def run(value, hours):
         issues.log.clear(); tell(tmp_path, value, issues, NOW+timedelta(hours=hours)); return [x[0] for x in issues.log]
     assert run(state(), -20) == []                       # more than 36 hours left
+    assert [s['do'] for s in plan(state(), {}, NOW-timedelta(hours=20), timedelta(days=30))] == ['open']  # asked for by hand
     assert run(state(), 0) == ['open'] and issues.log[0][1] == 'GW17: Sælg A · køb B'
     assert run(state(), 7) == ['edit']
     assert run(state('Palmer'), 8) == ['comment', 'edit'] and 'ændret' in issues.log[0][2]

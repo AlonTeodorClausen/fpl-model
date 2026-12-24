@@ -18,7 +18,7 @@ FOOT = ('\n\n[Lav ændringerne i FPL](https://fantasy.premierleague.com/transfer
         'ændrer sig, og en sidste besked samme dag som deadline.')
 
 
-def plan(state, sent, now):
+def plan(state, sent, now, window=FORECAST_WINDOW):
     """The writes this run calls for: dicts with do = open, edit, comment or close."""
     actions, rounds = [], sent.get('rounds') or {}
     head, _, body = state['briefing'].partition('\n')
@@ -33,7 +33,7 @@ def plan(state, sent, now):
     if not state['next_event']:
         return actions
     left = utc(state['deadlines'][event])-now
-    if not timedelta(0) < left <= FORECAST_WINDOW:
+    if not timedelta(0) < left <= window:
         return actions
     if state['problem'] or not state['forecasts']:
         advice = None
@@ -87,7 +87,7 @@ class Issues:
                               'men det kan være ældre end de nyeste skader. Beskeden lukker selv, når det virker igen.')
 
 
-def tell(root, state, issues, now):
+def tell(root, state, issues, now, window=FORECAST_WINDOW):
     """Carry out the plan and remember each step, so a repeated run does not write twice."""
     path = Path(root)/'artifacts/autopilot/messages.json'
     try:
@@ -98,7 +98,7 @@ def tell(root, state, issues, now):
     try:
         for number in issues.failures():
             issues.close(number)
-        for step in plan(state, sent, now):
+        for step in plan(state, sent, now, window):
             event = step['event']
             if step['do'] == 'open':
                 rounds[event] = dict(issue=issues.open(step['title'], step['body']), advice=step['advice'], last=step['last'])
