@@ -20,7 +20,13 @@ make app
 
 `make autopilot` klarer rutinen herunder: henter data, beregner bank, gratis transfers, salgspriser og chips fra din offentlige FPL-historik, efterkontrollerer færdige runder, gemmer en kørsel med hver model og skriver en kort anbefaling i `artifacts/autopilot/briefing.md`. Den gør kun noget, når det er nødvendigt, og logger aldrig ind på FPL. Transfers, du har lavet efter seneste deadline, kan den ikke se: ret i så fald holdet på siden **Justér** og tryk **Gem hold**, så bruges det.
 
-**Mit hold** viser resultatet: forslaget, holdet på en bane og hvorfor. Siden henter og beregner intet selv. Alt, man kan ændre, ligger på **Justér**.
+## Siderne
+
+- **Mit hold:** forslaget, holdet på en bane og hvorfor. Tryk på en spiller for at se prognosen for hver runde i planen.
+- **Udvikling:** sæsonen runde for runde, tidligere sæsoner, og om modellen har haft ret.
+- **Dokumentation:** hvordan modellen virker, hvad der er testet, og formlerne bag.
+
+Siderne henter og beregner intet selv; autopiloten holder dem opdateret. To værktøjer har ingen plads i menuen: **Justér** åbnes nederst på Mit hold under status (`?vis=juster`), og **Analyse og eksperimenter** på http://127.0.0.1:8501/?vis=analyse.
 
 ## Arbejdsgang hver runde
 
@@ -33,11 +39,11 @@ make app
 2. **Opdatér dit hold.** På **Justér**: hent holdet med dit hold-ID, kontrollér de beregnede tal, ret transfers, du har lavet siden sidste deadline, og tryk **Gem hold**.
 3. **Planlæg og sammenlign.** Vælg horisont og tryk **Sammenlign transferforslag**. Resultatet viser den anbefalede handling, den forventede gevinst mod at beholde holdet og opstillingen.
 4. **Gem før deadline.** Den sidste gemte kørsel før deadline er den, der tæller i evalueringen. Autopiloten gemmer også en kørsel med den tidligere model, så de to kan sammenlignes.
-5. **Efterkontrollér.** Når runden er færdig og nye data er hentet: **Analyse og eksperimenter → Efter runden** sammenligner den gemte prognose med de faktiske udfald.
+5. **Efterkontrollér.** Når runden er færdig, sammenligner autopiloten den gemte prognose med de faktiske udfald, og resultatet vises på **Udvikling**. I hånden: **Efter runden** på analysesiden.
 
 ## Modellen kort
 
-For hver spiller og kamp estimeres spilletid (start, indhop eller ingen spilletid, og minutter), mål og assists ud fra xG/xA, holdets mål for og imod, clean sheets, bonus og øvrige hændelser. Tusindvis af scenarier giver en pointfordeling for hver spiller og for dit hold. Optimeringen finder de bedste lovlige transfers, opstilling og anfører. Siden **Model** i appen forklarer hvert trin med formler og et regneeksempel.
+For hver spiller og kamp estimeres spilletid (start, indhop eller ingen spilletid, og minutter), mål og assists ud fra xG/xA, holdets mål for og imod, clean sheets, bonus og øvrige hændelser. Tusindvis af scenarier giver en pointfordeling for hver spiller og for dit hold. Optimeringen finder de bedste lovlige transfers, opstilling og anfører. Siden **Dokumentation** i appen forklarer hvert trin, og fanen **Formler** har regneeksemplet.
 
 - **Model v3** (`component_v3`) giver rådene på **Mit hold** og i autopiloten. Den har lært spilletid af tidligere sæsoner og måler holdstyrke på xG. Se [hvad den gør, og hvordan den er testet](notes/model_v3.md).
 - **Den tidligere model** (`component_baseline_v1`) gemmes hver runde som sammenligning.

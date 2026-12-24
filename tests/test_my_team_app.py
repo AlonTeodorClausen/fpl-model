@@ -1,4 +1,4 @@
-from app_pages import planner_app
+from app_pages import open_tool, planner_app
 from pathlib import Path
 from streamlit.testing.v1 import AppTest
 import streamlit as st
@@ -112,7 +112,7 @@ def test_my_team_shows_deadline_readiness_and_review_lives_in_analysis(monkeypat
     assert not app.exception
     assert any('Klar til GW' in x.value for x in app.success)
     assert not any('Efter runden' in e.label for e in app.expander)
-    next(r for r in app.radio if r.label=='Side').set_value('Analyse og eksperimenter').run(timeout=30)
+    open_tool(app, 'analyse')
     assert any('Efter runden' in e.label for e in app.expander)
 
 
@@ -220,7 +220,7 @@ def test_main_page_uses_readable_dates_and_keeps_technical_ids_in_details(monkey
 def test_experimental_odds_model_shows_fallback_coverage_before_planning(monkeypatch,tmp_path):
     setup(monkeypatch,tmp_path)
     app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
-    next(r for r in app.radio if r.label=='Side').set_value('Analyse og eksperimenter').run(timeout=30)
+    open_tool(app, 'analyse')
     next(r for r in app.radio if r.label=='Analysevisning').set_value('Transferlaboratorium').run(timeout=30)
     next(w for w in app.selectbox if w.label=='Prognosemodel').set_value(
         'Odds til angreb og forsvar · William Hill').run(timeout=30)

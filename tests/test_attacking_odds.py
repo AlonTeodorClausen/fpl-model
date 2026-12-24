@@ -1,4 +1,4 @@
-from app_pages import planner_app
+from app_pages import open_tool, planner_app
 import copy
 import numpy as np
 import pytest
@@ -96,8 +96,7 @@ def test_app_exposes_explicit_attack_scope_without_network(monkeypatch,tmp_path)
     setup(monkeypatch,tmp_path)
     save_profile(profile(),tmp_path/'data/processed/my_team.json')
     app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run()
-    next(w for w in app.radio if w.label=='Side').set_value('Analyse og eksperimenter')
-    app.run(timeout=30)
+    open_tool(app, 'analyse')
     next(w for w in app.radio if w.label=='Analysevisning').set_value('Transferlaboratorium').run(timeout=30)
     model=next(w for w in app.selectbox if w.label=='Prognosemodel')
     assert model.value=='Model v3 · bruges på Mit hold'
