@@ -165,3 +165,25 @@ def test_chip_plan_leads_the_card_and_replaces_the_transfer_only_claim():
     assert lines[1] == 'A' and len(lines) == 3 and '55 %' not in lines[2]
     rebuilt = home.card_html(dict(decision, count=11), names=lambda ids: ['X'], captain='C', last_event=20, days_left='', deadline='', chip='free_hit')
     assert '<h1>Brug Free Hit</h1>' in rebuilt and 'Sælg' not in rebuilt
+
+
+def test_odds_switch_shows_the_other_saved_forecast_and_remembers(saved):
+    root, path = saved
+    app = AppTest.from_file(APP).run(timeout=30)
+    assert not app.toggle[0].value
+    assert any('henter odds de sidste 36 timer' in c.value for c in app.caption)
+    app.toggle[0].set_value(True).run(timeout=30)
+    assert not app.exception and any('ingen friske odds endnu' in c.value for c in app.caption)
+    report = json.loads(path.read_text())
+    report['forecast']['model_version'] = 'component_v3_odds'
+    for week in report['players_by_event'].values():
+        for row in week:
+            row['name'] = 'Odds '+row['name']
+    other = path.parent.parent/(path.parent.name+'_odds')/'report.json'
+    other.parent.mkdir()
+    other.write_text(json.dumps(report))
+    app = AppTest.from_file(APP).run(timeout=30)
+    assert app.toggle[0].value and 'Odds ' in markup(app)
+    assert any(c.value.startswith('Uden odds er rådet: ') for c in app.caption)
+    app.toggle[0].set_value(False).run(timeout=30)
+    assert 'Odds ' not in markup(app) and any(c.value.startswith('Med odds er rådet: ') for c in app.caption)

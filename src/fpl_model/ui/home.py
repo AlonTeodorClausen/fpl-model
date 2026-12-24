@@ -15,8 +15,9 @@ from fpl_model.chips import LABELS, REBUILDS
 from fpl_model.forecast_review import model_family
 from fpl_model.label_contracts import utc
 from fpl_model.my_team import load_profile
-from fpl_model.saved_reports import (ADVICE_MODEL, GAIN_KEPT, latest_for_deadline, same_team,
-                                     week_checklist)
+from fpl_model.preferences import set_use_odds, use_odds
+from fpl_model.saved_reports import (ADVICE_MODEL, GAIN_KEPT, ODDS_MODEL, advice_row, latest_for_deadline,
+                                     same_team, week_checklist)
 from fpl_model.ui.decision_summary import sequence_decision
 from fpl_model.ui.navigation import open_tool
 from fpl_model.ui.presentation import (_image_url, da, friendly_time, official_media,
@@ -172,6 +173,40 @@ def chip_line(profile, event):
     return [f"**{_join(left)}** skal bruges senest i GW{last}, altså inden for {rounds} runde{'r' if rounds != 1 else ''}."]
 
 
+def advice_text(report):
+    """The advice for the next round in a few words, to compare two saved forecasts."""
+    decision = sequence_decision(report)
+    plan = next(p for p in report['packages'] if p['plan_id'] == decision['plan_id'])
+    names = {r['player_id']: r['name'] for r in by_event(report['players_by_event'], decision['event'])}
+    chip = plan['steps'][0].get('chip')
+    parts = []
+    if chip not in REBUILDS:
+        parts.append(f"sælg {_join(names[i] for i in decision['out'])}, køb {_join(names[i] for i in decision['in'])}" if decision['count'] else 'behold holdet')
+    if chip:
+        parts.append(f'brug {LABELS[chip]}')
+    return ', '.join([*parts, f"anfører {names[by_event(plan['lineups'], decision['event'])['captain']]}"])
+
+
+def odds_choice(root, reports, event, report, chosen):
+    """The switch, and what the other forecast would have said. Both are already saved."""
+    key = 'home_odds'
+    st.toggle('Regn med bookmakernes odds', value=chosen, key=key,
+              on_change=lambda: set_use_odds(root, st.session_state[key]))
+    with_odds = model_family(report['forecast'].get('model_version')) == ODDS_MODEL
+    other = latest_for_deadline(reports, event['id'], event['deadline_time'], ADVICE_MODEL if with_odds else ODDS_MODEL)
+    if chosen and not with_odds:
+        return st.caption('Der er ingen friske odds endnu, så rådet er regnet uden. Autopiloten henter dem de sidste 36 timer før deadline.')
+    try:
+        theirs = advice_text(json.loads(other['path'].read_text())) if other else None
+    except (OSError, ValueError, KeyError, StopIteration):
+        theirs = None
+    if theirs is None:
+        return st.caption('Odds er halvdelen af holdenes forventede mål.' if with_odds else
+                          'Autopiloten henter odds de sidste 36 timer før deadline.')
+    label = 'Uden odds' if with_odds else 'Med odds'
+    st.caption(f'{label} er rådet det samme.' if theirs == advice_text(report) else f'{label} er rådet: {theirs}.')
+
+
 def _empty(title, text, button='Gå til Justér'):
     st.html(f'<section class="home-card home-empty"><h1>{_e(title)}</h1><p>{_e(text)}</p></section>')
     st.button(button, type='primary', on_click=open_tool, args=('juster',))
@@ -210,7 +245,8 @@ def render():
     files = [p for sub in ('transfers', 'forecast_reviews') for p in (root/'artifacts'/sub).glob('*/report.json')]
     stamp = tuple(sorted((str(p), p.stat().st_mtime_ns) for p in files))
     reports, reviewed = base._checklist_inputs(str(root), stamp)
-    saved = latest_for_deadline(reports, event['id'], event['deadline_time'], ADVICE_MODEL)
+    chosen = use_odds(root)
+    saved = advice_row(reports, event['id'], event['deadline_time'], chosen)
     report = None
     if saved:
         try:
@@ -236,6 +272,7 @@ def render():
     weeks = [s['event'] for s in plan['steps']]
     st.html(card_html(decision, names=name, captain=rows[by_event(plan['lineups'], decision['event'])['captain']]['name'],
                       chip=plan['steps'][0].get('chip'), last_event=weeks[-1], days_left=days_left, deadline=friendly_time(event['deadline_time'])))
+    odds_choice(root, reports, event, report, chosen)
 
     used = {s['event']: LABELS[s['chip']] for s in plan['steps'] if s.get('chip')}
     label = lambda e: f'GW{e}'+(f' · {used[e]}' if e in used else '')

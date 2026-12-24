@@ -23,6 +23,7 @@ VERSION = 'component_v3_odds'
 WEIGHT = .5   # share of the odds in the blend for the next round
 CARRY = 1.    # share of that correction kept for the later rounds
 MIN_BOOKS = 3
+MAX_AGE = timedelta(hours=48)  # older saved odds are not used
 LONDON = ZoneInfo('Europe/London')
 ARCHIVE_COLUMNS = ('AvgH', 'AvgD', 'AvgA', 'Avg>2.5', 'Avg<2.5')
 ARCHIVE_NAMES = {'Man United': 'Man Utd', 'Tottenham': 'Spurs', 'Sheffield United': 'Sheffield Utd'}
@@ -89,6 +90,30 @@ def live_market(rows, source, data, event, origin):
         missing[f['id']] = reason
     return dict(event=event, goals=found, missing=missing, available_at=source['available_at'],
                 snapshot=source.get('snapshot_id'), weight=WEIGHT, carry=CARRY)
+
+
+def latest_market(raw_root, data, event, origin):
+    """The newest saved odds that may be used for this round; None if none cover a match."""
+    from fpl_model.io import SnapshotError
+    from fpl_model.odds_comparison import load_odds
+    origin = utc(origin)
+    for path in sorted(Path(raw_root).glob('*/manifest.json'), reverse=True):
+        try:
+            if not (path.parent/'COMPLETE').is_file() or '"the_odds_api"' not in path.read_text():
+                continue
+            rows, source = load_odds(path.parent, 'the_odds_api')
+            if source.get('failure'):
+                continue
+            taken = utc(source['available_at'])
+        except (SnapshotError, OSError, ValueError, KeyError):
+            continue
+        if taken > origin:
+            continue
+        if origin-taken > MAX_AGE:
+            return None
+        market = live_market(rows, source, data, event, origin)
+        return market if market['goals'] else None
+    return None
 
 
 def collected_at(kickoff):

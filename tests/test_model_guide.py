@@ -48,9 +48,10 @@ def test_published_results_match_the_notes():
     note = (Path(APP).parent/'notes/model_v3.md').read_text()
     assert '| Point-MAE, alle | 1,142 | 1,058 | **0,993** | (simpelt gennemsnit: 1,101) |' in note
     assert dict(documentation.FORECAST_ERROR) == {'Model v3': .993, 'Simpelt gennemsnit': 1.101, 'Tidligere model': 1.142}
-    for name, value in (('Ingen transfers', 1586), ('Simpel form', 1819), ('v3 med tålmodighed 4', 1847)):
+    for name, value in (('Ingen transfers', 1586), ('Simpel form', 1819), ('v3 uden tålmodighed', 1854)):
         assert f'| {name} | {value} |' in note
-    assert {v for _, v in documentation.SEASON_POINTS} == {1586, 1819, 1847}
+    assert {v for _, v in documentation.SEASON_POINTS} == {1586, 1819, 1854, 1867}
+    assert '| v3 med odds | 1867 |' in (Path(__file__).resolve().parents[1]/'notes/odds_blend.md').read_text()
 
 
 def test_example_numbers_come_from_the_saved_advice():

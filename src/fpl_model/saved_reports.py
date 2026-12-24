@@ -1,9 +1,11 @@
 """Summaries of saved transfer reports, without loading them into the UI.
 
-ADVICE_MODEL gives the advice on Mit hold. STANDARD_MODEL is the earlier model,
+ADVICE_MODEL gives the advice on Mit hold; ODDS_MODEL is the same model with betting
+odds, which the user can choose instead. STANDARD_MODEL is the earlier model,
 still saved every round as the reference in the evaluation protocol. Mit hold
-lists only these two, labelled; the transfer lab shows every model.
+lists only these, labelled; the transfer lab shows every model.
 """
+from datetime import timedelta
 import json
 from pathlib import Path
 
@@ -14,12 +16,15 @@ MODEL_LABELS = {
     'component_minutes_v2': 'Minutmodel v2 (første udgave)',
     'component_minutes_v2_1': 'Minutmodel v2.1',
     'component_v3': 'Model v3',
+    'component_v3_odds': 'Model v3 med odds',
     'component_attacking_odds_v1': 'Odds til angreb og forsvar',
 }
 ADVICE_MODEL = 'component_v3'
+ODDS_MODEL = 'component_v3_odds'
+HOME_MODELS = (ADVICE_MODEL, ODDS_MODEL, STANDARD_MODEL)
 # Share of the promised transfer gain over four rounds that came true in the 2025-26
-# season test (notes/model_v3.md, notes/season_backtest.md).
-GAIN_KEPT = {ADVICE_MODEL: .55, STANDARD_MODEL: .65}
+# season test (notes/model_v3.md, notes/odds_blend.md, notes/season_backtest.md).
+GAIN_KEPT = {ADVICE_MODEL: .55, ODDS_MODEL: .58, STANDARD_MODEL: .65}
 
 
 def model_label(family):
@@ -63,6 +68,18 @@ def latest_for_deadline(reports, event, deadline_at, model=ADVICE_MODEL):
     return max(rows, key=lambda r: r['created_at']) if rows else None
 
 
+def advice_row(reports, event, deadline_at, use_odds):
+    """The run Mit hold shows. With odds chosen, v3 steps in when the odds run is missing or older."""
+    plain = latest_for_deadline(reports, event, deadline_at)
+    odds = latest_for_deadline(reports, event, deadline_at, ODDS_MODEL) if use_odds else None
+    if odds and plain:
+        from fpl_model.label_contracts import utc
+        # The autopilot saves both within minutes; a clearly newer v3 run has newer injury news.
+        if utc(plain['created_at'])-utc(odds['created_at']) > timedelta(hours=1):
+            return plain
+    return odds or plain
+
+
 def same_team(report, profile):
     """Whether a saved report was computed for exactly this team and economy."""
     def key(p):
@@ -83,7 +100,7 @@ def reviewed_events(root):
             review = json.loads(path.read_text())
         except (OSError, ValueError):
             continue
-        if (model_family(review.get('model_version')) or STANDARD_MODEL) not in (ADVICE_MODEL, STANDARD_MODEL):
+        if (model_family(review.get('model_version')) or STANDARD_MODEL) not in HOME_MODELS:
             continue
         for event, result in (review.get('events') or {}).items():
             if ((result or {}).get('model') or {}).get('n'):
@@ -106,7 +123,7 @@ def week_checklist(*, event, deadline_at, last_finished_event, data_ready, data_
     def saved(model):
         return latest_for_deadline(reports, event, deadline_at, model)
 
-    advice, reference = saved(ADVICE_MODEL), saved(STANDARD_MODEL)
+    advice, reference = saved(ADVICE_MODEL) or saved(ODDS_MODEL), saved(STANDARD_MODEL)
     steps = [
         dict(title='Hent nye data', state='done' if data_ready else 'todo',
              detail=f'Hentet {data_at}' if data_ready else 'Brug «Hent seneste data» nedenfor'),
@@ -123,7 +140,7 @@ def week_checklist(*, event, deadline_at, last_finished_event, data_ready, data_
                           created_at=reference['created_at'] if reference else None))
     if last_finished_event:
         done = last_finished_event in reviewed
-        saved_before = any(r['event'] == last_finished_event and r['model'] in (ADVICE_MODEL, STANDARD_MODEL)
+        saved_before = any(r['event'] == last_finished_event and r['model'] in HOME_MODELS
                            and _before(r['created_at'], r['deadline_at']) for r in reports)
         steps.append(dict(title=f'Efterkontrol af GW{last_finished_event}', state='done' if done else 'todo' if saved_before else 'skip',
                           detail=('Gemt' if done else 'Autopiloten laver den ved næste kørsel'

@@ -18,7 +18,7 @@ make app
 
 ## Autopilot
 
-`make autopilot` klarer rutinen herunder: henter data, beregner bank, gratis transfers, salgspriser og chips fra din offentlige FPL-historik, efterkontrollerer færdige runder, gemmer en kørsel med hver model og skriver en kort anbefaling i `artifacts/autopilot/briefing.md`. Den gør kun noget, når det er nødvendigt, og logger aldrig ind på FPL. Transfers, du har lavet efter seneste deadline, kan den ikke se: ret i så fald holdet på siden **Justér** og tryk **Gem hold**, så bruges det.
+`make autopilot` klarer rutinen herunder: henter data, beregner bank, gratis transfers, salgspriser og chips fra din offentlige FPL-historik, efterkontrollerer færdige runder, gemmer en kørsel med hver model og skriver en kort anbefaling i `artifacts/autopilot/briefing.md`. De sidste 36 timer før deadline henter den også odds, ét opslag pr. kørsel, med din egen nøgle til The Odds API (`ODDS_API_KEY` i `.env`). Uden nøgle eller odds regnes der videre uden. Den gør kun noget, når det er nødvendigt, og logger aldrig ind på FPL. Transfers, du har lavet efter seneste deadline, kan den ikke se: ret i så fald holdet på siden **Justér** og tryk **Gem hold**, så bruges det.
 
 ## Siderne
 
@@ -47,7 +47,8 @@ For hver spiller og kamp estimeres spilletid (start, indhop eller ingen spilleti
 
 - **Model v3** (`component_v3`) giver rådene på **Mit hold** og i autopiloten. Den har lært spilletid af tidligere sæsoner og måler holdstyrke på xG. Se [hvad den gør, og hvordan den er testet](notes/model_v3.md).
 - **Den tidligere model** (`component_baseline_v1`) gemmes hver runde som sammenligning.
-- **Odds til angreb og forsvar** kan vælges i Transferlaboratoriet, hvis der er hentet odds.
+- **Model v3 med odds** (`component_v3_odds`) er den samme model, hvor bookmakernes odds tæller halvt i holdenes forventede mål. Slå **Regn med bookmakernes odds** til på **Mit hold**. Se [hvad testen viste](notes/odds_blend.md).
+- **Odds til angreb og forsvar** er et ældre forsøg oven på den tidligere model og ligger i Transferlaboratoriet.
 - Alle andre forsøg er pensioneret. Se [status for alle modelforsøg](notes/experiments.md).
 
 Hvordan prognoser og nye modeller vurderes, er fastlagt på forhånd i [evalueringsprotokollen](notes/evaluation_protocol.md), som også indeholder logbogen over runderne.

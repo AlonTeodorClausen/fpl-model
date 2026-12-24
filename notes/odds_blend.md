@@ -47,3 +47,35 @@ Kørt én gang med `scripts/odds_backtest.py`: GW4–38, 1.000 scenarier, seed 4
 **Konsekvens:** Består den, kan odds vælges til i appen. Består den ikke, bliver den et forsøg i Transferlaboratoriet. I begge tilfælde gemmes v3 uden odds stadig hver runde, så afgørelsen på GW17–20 ikke påvirkes.
 
 **Rapporteres også, uden at afgøre noget:** målfejl i kampe for næste runde og de tre følgende, og point GW5–38 for 20 hold, der følger modellens transferråd, efter samme regler som i [testen på hele sæsoner](season_backtest.md).
+
+## Resultat på 2025/26, kørt én gang 24. december 2026
+
+**Afgørelse: bedre** (`artifacts/odds_backtest/20261224T093855Z`, reglerne i commit `579eedd`). 343 af 350 kampe havde odds før deadline.
+
+| | v3 | v3 med odds | Forskel (95 %) |
+|---|---:|---:|---:|
+| Point-CRPS, faste spillere | 1,5819 | **1,5714** | −0,0104 (−0,0147 til −0,0059) |
+| Point-CRPS, alle | 0,6508 | **0,6484** | −0,0025 (−0,0036 til −0,0012) |
+| Point-MAE, alle | 0,9935 | **0,9907** | |
+| 80 %-dækning, faste | 0,843 | 0,843 | krav 0,70–0,90 ✓ |
+| Målfejl i kampe, næste runde | 1,8155 | **1,7924** | |
+| Målfejl i kampe, 1–3 runder senere | 1,8163 | **1,8048** | |
+
+Bedre i 27 af 35 runder for faste spillere og 26 af 35 for alle. Forbedringen er sikker, men lille: 0,7 % mindre fejl for faste spillere. På udviklingssæsonerne var den kun en tredjedel så stor, så regn med noget midt imellem.
+
+**Transferråd, 20 hold** (`artifacts/season_replay/20261224T093905Z`):
+
+| Strategi | Point GW5–38 |
+|---|---:|
+| Ingen transfers | 1586 |
+| Simpel form | 1819 |
+| v3 | 1854 |
+| v3 med odds | 1867 |
+
++13 mod v3 (95 % −28 til +56), bedst for 11 af 20 hold. Det er altså ikke dokumenteret, at odds giver flere point. 58 % af den lovede gevinst holdt, mod 55 % uden odds.
+
+## I appen
+
+- **Mit hold** har valget **Regn med bookmakernes odds**. Det er slået fra, til brugeren vælger det, og det huskes i `data/processed/preferences.json`. Autopiloten gemmer begge prognoser, så skiftet kræver ingen beregning.
+- **Odds hentes** fra The Odds API med brugerens egen nøgle, ét opslag pr. autopilotkørsel de sidste 36 timer før deadline. Der bruges medianen af mindst tre bookmakeres kampodds og af alle priser på over/under 2,5 mål. Odds ældre end 48 timer bruges ikke.
+- **Forskel fra testen:** testen brugte football-data.co.uk's gennemsnitlige odds fra fredag eller tirsdag. I appen er det medianen fra en anden kilde og typisk tættere på deadline.
