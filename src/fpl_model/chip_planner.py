@@ -123,6 +123,7 @@ INSURANCE = 3.  # points: a free hit worth less than this is mainly kept for inj
 def chip_lines(advice, event):
     """One plain Danish sentence group per expiring chip, in the order they are used."""
     from fpl_model.chips import LABELS
+    from fpl_model.saved_reports import STANDARD_MODEL, model_label
     from fpl_model.ui.presentation import da
     if not advice:
         return []
@@ -133,8 +134,10 @@ def chip_lines(advice, event):
         if when is None or gain is None:
             lines.append(f'**{label}** ser ikke ud til at give flere point, før den udløber efter GW{last}.')
             continue
-        other = (advice.get('other') or {}).get('chips', {}).get(name, {}).get('event')
-        doubt = f' Den tidligere model foretrækker GW{other}, så valget er tæt.' if other and other != when else ''
+        asked = advice.get('other') or {}
+        other = asked.get('chips', {}).get(name, {}).get('event')
+        who = 'Den tidligere model' if asked.get('model') in (None, STANDARD_MODEL) else model_label(asked['model'])
+        doubt = f' {who} foretrækker GW{other}, så valget er tæt.' if other and other != when else ''
         if name == 'free_hit' and gain < INSURANCE and when > event:
             lines.append(f'**Gem Free Hit til GW{when} som forsikring.** Den ventes kun at give {points(gain)}. '
                          'Brug den før, hvis flere af dine spillere bliver skadet.')

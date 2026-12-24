@@ -16,13 +16,13 @@ def test_standard_main_and_chip_workflow(monkeypatch,tmp_path):
     app=planner_app(str(ROOT/'app.py')).run(timeout=30)
     assert not app.exception
     assert not any(w.label=='Prognosemodel' for w in app.selectbox)
-    assert any('Model v3' in w.value for w in app.caption)
+    assert any('Model v4' in w.value for w in app.caption)
     widget=next(w for w in app.selectbox if w.label=='Chip · GW5')
     widget.set_value('triple_captain').run()
     next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run(timeout=60)
     assert not app.exception
     assert app.session_state['transfer_result']['config']['chip_plan']=={5:'triple_captain'}
-    assert app.session_state['transfer_result']['forecast']['model_version'].split('__')[0]=='component_v3'
+    assert app.session_state['transfer_result']['forecast']['model_version'].split('__')[0]=='component_v4'
     assert any('Triple Captain' in d.value.to_string() for d in app.dataframe)
     assert 'chip_advice' not in app.session_state['transfer_result']
     next(b for b in app.button if b.label=='Gem hold').click().run()
@@ -35,7 +35,7 @@ def test_analysis_still_has_model_choices(monkeypatch,tmp_path):
     open_tool(app, 'analyse')
     next(w for w in app.radio if w.label=='Analysevisning').set_value('Transferlaboratorium').run(timeout=30)
     assert not app.exception
-    assert next(w for w in app.selectbox if w.label=='Prognosemodel').options==['Model v3 · bruges på Mit hold','Model v3 med odds','Tidligere model','Odds til angreb og forsvar · William Hill']
+    assert next(w for w in app.selectbox if w.label=='Prognosemodel').options==['Model v4 · bruges på Mit hold','Model v4 med odds','Model v3','Model v3 med odds','Tidligere model','Odds til angreb og forsvar · William Hill']
 
 
 def test_unsaved_chip_choice_provenance_is_stable_across_reruns(monkeypatch,tmp_path):

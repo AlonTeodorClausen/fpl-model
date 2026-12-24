@@ -14,6 +14,8 @@ _VARIANTS = {
     'component_shared_goals_v1': 'Forsøg med fælles holdmål',
     'component_minutes_v2': 'Minutmodel v2 (første udgave)',
     'component_minutes_v2_1': 'Minutmodel v2.1',
+    'component_v4': 'Model v4',
+    'component_v4_odds': 'Model v4 med odds',
     'component_v3': 'Model v3',
     'component_v3_odds': 'Model v3 med odds',
 }
@@ -51,9 +53,8 @@ def _decimal(value, places=3):
 def render():
     config = BaselineConfig()
     standard = model_version(config)
-    st.caption(f'Formlerne herunder beskriver den tidligere model, `{standard}`, som v3 bygger videre på. '
-               'Forskellene er spilletid (afsnit 2) og holdstyrke (afsnit 3). Den tidligere model gemmes stadig '
-               'hver runde som sammenligning.')
+    st.caption(f'Først det nye i v4, som giver rådene. Afsnit 1–5 er den tidligere model, `{standard}`, som v3 og v4 er bygget på. '
+               'Den gemmes stadig hver runde som sammenligning.')
     for key, area in (('transfer_result', 'Justér'), ('lab_transfer_result', 'Transferlaboratorium')):
         report = st.session_state.get(key)
         forecast = report.get('forecast') if isinstance(report, dict) else None
@@ -65,7 +66,22 @@ def render():
                 'i gameweek $g$, $Y_{ig}$. Modellen estimerer først spilletid og hændelsesrater, '
                 'simulerer dernæst point og overlader holdvalget til en separat optimizer.')
 
-    with st.expander('1 · Data og informationssæt', expanded=True):
+    with st.expander('Det nye i model v4', expanded=True):
+        st.markdown('v4 gør fire ting anderledes. Holdenes styrke måles som i v3 (nederst i afsnit 2).')
+        st.markdown('**Spilletid.** $p_S$, $p_B$ og chancen for en hel kamp er gennemsnittet af en logistisk regression og '
+                    '140 små beslutningstræer. De ser på 34 tegn, blandt andet starter i de seneste kampe, pris, ejerskab, '
+                    'konkurrencen om pladsen, hviledage og sidste sæson. FPL’s spillechance ganges på til sidst.')
+        st.markdown('**Mål og assists pr. 90 minutter** kommer fra en Poisson-regression. $x$ er blandt andet xG, FPL’s trusselstal, '
+                    'pris, sidste sæson og modstanderens forsvar:')
+        st.latex(r'\lambda_{ig}=\exp(\beta_0+\beta^\top x_{ig}).')
+        st.markdown('**Bonus** ($0$–$3$) er en multinomial regression på det, der skete i samme udfald: mål, assists, clean sheet og spilletid.')
+        st.markdown('**Pointfordelingen regnes ud** ved at lægge alle kombinationer sammen, i stedet for at trække 3.000 gange:')
+        st.latex(r'P(Y=y)=\sum_{m,g,a,c}P(m)\,P(g\mid m)\,P(a\mid m)\,P(c\mid m)\,P(\text{rest}=y-\text{point}(m,g,a,c)\mid m,g,a,c).')
+        st.markdown('Scenarierne til hele holdet trækkes stadig, så holdkammerater deler clean sheet. Men værdierne aflæses i den '
+                    'udregnede fordeling, så gennemsnittet er uden tilfældig støj.')
+        st.caption('Se notes/model_v4.md for træning, test og det, der blev prøvet uden gevinst.')
+
+    with st.expander('1 · Data og informationssæt', expanded=False):
         st.markdown('**Datakilder:** Officiel FPL API leverer '
                     '`bootstrap-static`, `fixtures` og spillerens `element-summary`. '
                     'The Odds API bruges kun, når en oddsvariant er valgt.')
@@ -124,7 +140,7 @@ def render():
                    'næsten halvdelen af normaltrækkene ligger over 90 og klippes til 90. '
                    'Gennemsnittet bliver derfor omkring 86 minutter. Det passer med, at '
                    'den tidligere model undervurderer faste spilleres minutter med 1–3 minutter i GW8–10.')
-        st.markdown('**Sådan gør v3 i stedet:** Modellen har lært af to hele sæsoner, hvad der faktisk '
+        st.markdown('**Sådan gjorde v3:** Modellen lærte af to hele sæsoner, hvad der faktisk '
                     'afgør, om en spiller starter: især minutterne i de seneste kampe, og hvor mange kampe i træk '
                     'han har misset. Den regner for sig på næste runde og på runder længere fremme, fordi en '
                     'startplads er mindre sikker om en måned. Holdenes angreb og forsvar måles på xG frem for mål '

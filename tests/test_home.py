@@ -112,7 +112,7 @@ def report():
             dict(player_id=3, name='<b>', xp=5., expected_minutes=85.)]
     plan = dict(steps=[{'event': 17, 'in': [2], 'out': [1]}, {'event': 18, 'in': [3], 'out': [2]}],
                 paired_horizon=dict(p_beat_hold=.67, gain_p10=-11., gain_p90=23.))
-    return dict(players_by_event={'17': rows, '18': rows}, forecast=dict(model_version='component_v3__x')), plan
+    return dict(players_by_event={'17': rows, '18': rows}, forecast=dict(model_version='component_v4__x')), plan
 
 
 def test_why_is_short_and_uses_saved_numbers():
@@ -121,7 +121,7 @@ def test_why_is_short_and_uses_saved_numbers():
     lines = home.why(data, plan, decision, chips=['Chips'])
     assert len(lines) == 3
     assert '4,3 point på 80 minutter' in lines[0] and '1,1 point på 17 minutter' in lines[0]
-    assert lines[1] == 'Chips' and '67 %' in lines[2] and '−11 og +23' in lines[2] and '55 %' in lines[2]
+    assert lines[1] == 'Chips' and '67 %' in lines[2] and '−11 og +23' in lines[2] and '90 %' in lines[2]
     waiting = home.why(data, plan, dict(decision, count=0, out=[], **{'in': []}))
     assert 'bedre end at gemme den' in waiting[0] and 'i GW18' in waiting[0]
 
@@ -162,7 +162,7 @@ def test_chip_plan_leads_the_card_and_replaces_the_transfer_only_claim():
     card = home.card_html(decision, names=lambda ids: ['X'], captain='C', last_event=20, days_left='', deadline='', chip='bench_boost')
     assert 'home-chip">Brug Bench Boost' in card and 'kun bruges én gang' in card
     lines = home.why(data, plan, decision, chips=['A'])
-    assert lines[1] == 'A' and len(lines) == 3 and '55 %' not in lines[2]
+    assert lines[1] == 'A' and len(lines) == 3 and '90 %' not in lines[2]
     rebuilt = home.card_html(dict(decision, count=11), names=lambda ids: ['X'], captain='C', last_event=20, days_left='', deadline='', chip='free_hit')
     assert '<h1>Brug Free Hit</h1>' in rebuilt and 'Sælg' not in rebuilt
 
@@ -175,7 +175,7 @@ def test_odds_switch_shows_the_other_saved_forecast_and_remembers(saved):
     app.toggle[0].set_value(True).run(timeout=30)
     assert not app.exception and any('ingen friske odds endnu' in c.value for c in app.caption)
     report = json.loads(path.read_text())
-    report['forecast']['model_version'] = 'component_v3_odds'
+    report['forecast']['model_version'] = 'component_v4_odds'
     for week in report['players_by_event'].values():
         for row in week:
             row['name'] = 'Odds '+row['name']

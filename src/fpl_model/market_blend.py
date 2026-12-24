@@ -19,7 +19,8 @@ from zoneinfo import ZoneInfo
 from fpl_model.defensive_odds import PROB_KEYS, fit_market, local_kickoff, match_fixture, remove_margin
 from fpl_model.label_contracts import utc
 
-VERSION = 'component_v3_odds'
+SUFFIX = '_odds'  # added to the version of the model the odds are blended into
+VERSION = 'component_v3'+SUFFIX
 WEIGHT = .5   # share of the odds in the blend for the next round
 CARRY = 1.    # share of that correction kept for the later rounds
 MIN_BOOKS = 3

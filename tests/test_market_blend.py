@@ -1,4 +1,4 @@
-"""Odds as a factor in v3: only odds known in time, minutes untouched, v3 where odds are missing."""
+"""Odds as a factor in v3 and v4: only odds known in time, minutes untouched, no change where odds are missing."""
 from datetime import datetime, timedelta, timezone
 import json
 import math
@@ -6,10 +6,10 @@ import math
 import pytest
 
 from fpl_model import autopilot, market_blend as mb
-from fpl_model.model_evolution import model_v3
+from fpl_model.model_evolution import model_v3, model_v4
 from fpl_model.models.baseline import BaselineConfig
 from fpl_model.preferences import set_use_odds, use_odds
-from fpl_model.saved_reports import ADVICE_MODEL, ODDS_MODEL, advice_row
+from fpl_model.saved_reports import ADVICE_MODEL, ODDS_MODEL, PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL, advice_row
 
 STRENGTH = dict(attack={1: 1.2, 2: .9}, defence={1: .8, 2: 1.1}, home_goals=1.55, away_goals=1.25)
 GAME = dict(id=7, event=5, team_h=1, team_a=2, kickoff_time='2026-09-12T14:00:00Z')
@@ -26,7 +26,7 @@ def book(home=2., draw=3.5, away=4., over=1.9, under=1.9, point=2.5):
 
 
 def test_version_matches_the_saved_report_family():
-    assert mb.VERSION == ODDS_MODEL
+    assert mb.VERSION == PREVIOUS_ODDS_MODEL and ADVICE_MODEL+mb.SUFFIX == ODDS_MODEL
 
 
 def test_next_round_is_the_middle_of_model_and_odds_and_players_follow_their_club():
@@ -84,15 +84,16 @@ def test_archive_odds_count_from_friday_or_tuesday_afternoon_in_london():
     assert mb.archive_round(late, [GAME], 5, '2026-09-11T14:00:00Z')['goals'] == {}
 
 
-def test_forecast_changes_points_but_not_the_chance_of_playing(tmp_path):
+@pytest.mark.parametrize('settings, family, with_odds', [(model_v3, PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL), (model_v4, ADVICE_MODEL, ODDS_MODEL)])
+def test_forecast_changes_points_but_not_the_chance_of_playing(tmp_path, settings, family, with_odds):
     from fpl_model.transfer_planner import forecast_bundle
     from test_transfer_planner import context
     data = context()
     games = [f for f in data['fixtures'] if f.get('event') == 5]
     odds = market({games[0]['id']: (4., .3)}, missing={}, available_at=data['as_of_at'], snapshot='x')
-    kw = dict(origin_at='2026-09-09T13:00:00Z', cache_root=tmp_path, draws=100, evolution=model_v3())
+    kw = dict(origin_at='2026-09-09T13:00:00Z', cache_root=tmp_path, draws=100, evolution=settings())
     plain, blended = (forecast_bundle(data, [5, 6], BaselineConfig(), **kw, **extra) for extra in ({}, dict(market=odds)))
-    assert blended['metadata']['model_version'] == ODDS_MODEL and plain['metadata']['model_version'] == ADVICE_MODEL
+    assert blended['metadata']['model_version'] == with_odds and plain['metadata']['model_version'] == family
     rows = [{r['player_id']: r for r in b['rows'][5]} for b in (plain, blended)]
     assert all(rows[0][i]['p_start'] == rows[1][i]['p_start'] for i in rows[0])
     home = [i for i, r in rows[0].items() if r['team_id'] == games[0]['team_h']]
@@ -103,7 +104,7 @@ def test_forecast_changes_points_but_not_the_chance_of_playing(tmp_path):
         forecast_bundle(data, [5], BaselineConfig(), **kw, market=dict(odds, event=6))
 
 
-def test_choice_is_off_until_chosen_and_v3_steps_in_when_odds_are_missing_or_old(tmp_path):
+def test_choice_is_off_until_chosen_and_the_plain_model_steps_in_when_odds_are_missing_or_old(tmp_path):
     assert not use_odds(tmp_path)
     set_use_odds(tmp_path, True)
     assert use_odds(tmp_path)
@@ -114,6 +115,16 @@ def test_choice_is_off_until_chosen_and_v3_steps_in_when_odds_are_missing_or_old
     assert pick([plain], True) is plain and pick([], True) is None
     newer = row(ADVICE_MODEL, 16)
     assert pick([plain, odds, newer], True) is newer
+
+
+def test_the_previous_model_is_shown_until_the_current_one_has_run():
+    row = lambda model, hour: dict(model=model, event=17, created_at=f'2026-12-25T{hour:02}:10:00Z')
+    pick = lambda rows, odds: advice_row(rows, 17, '2026-12-26T11:00:00Z', odds)
+    old, old_odds, reference = row(PREVIOUS_MODEL, 16), row(PREVIOUS_ODDS_MODEL, 16), row('component_baseline_v1', 16)
+    assert pick([old, old_odds, reference], False) is old and pick([old, old_odds], True) is old_odds
+    assert pick([reference], False) is None
+    current = row(ADVICE_MODEL, 9)
+    assert pick([old, old_odds, current], False) is current and pick([old, old_odds, current], True) is current
 
 
 def test_missing_key_or_a_failed_request_never_stops_the_autopilot(tmp_path, monkeypatch):
@@ -134,7 +145,7 @@ def test_briefing_says_when_odds_are_partial_or_missing():
     base = state()
     main = dict(base['forecasts'][0], model=ODDS_MODEL)
     text = autopilot.briefing(dict(base, forecasts=[main, base['forecasts'][0]], odds=dict(matches=10, used=9, chosen=True)))
-    assert 'Odds dækker 9 af 10 kampe' in text and 'Model v3 (sammenligning) er enig' in text
+    assert 'Odds dækker 9 af 10 kampe' in text and 'Model v4 (sammenligning) er enig' in text
     assert 'ingen friske odds' in autopilot.briefing(dict(base, odds=dict(matches=10, used=0, chosen=True)))
     assert 'odds' not in autopilot.briefing(dict(base, odds=dict(matches=10, used=0, chosen=False))).lower()
 

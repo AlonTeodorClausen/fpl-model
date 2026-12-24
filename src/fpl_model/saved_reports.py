@@ -1,9 +1,9 @@
 """Summaries of saved transfer reports, without loading them into the UI.
 
 ADVICE_MODEL gives the advice on Mit hold; ODDS_MODEL is the same model with betting
-odds, which the user can choose instead. STANDARD_MODEL is the earlier model,
-still saved every round as the reference in the evaluation protocol. Mit hold
-lists only these, labelled; the transfer lab shows every model.
+odds, which the user can choose instead. PREVIOUS_MODEL gave the advice before it and
+STANDARD_MODEL before that. Both are still saved every round, as the evaluation
+protocol needs them. Mit hold lists only these; the transfer lab shows every model.
 """
 from datetime import timedelta
 import json
@@ -15,16 +15,18 @@ MODEL_LABELS = {
     STANDARD_MODEL: 'Tidligere model',
     'component_minutes_v2': 'Minutmodel v2 (første udgave)',
     'component_minutes_v2_1': 'Minutmodel v2.1',
+    'component_v4': 'Model v4',
+    'component_v4_odds': 'Model v4 med odds',
     'component_v3': 'Model v3',
     'component_v3_odds': 'Model v3 med odds',
     'component_attacking_odds_v1': 'Odds til angreb og forsvar',
 }
-ADVICE_MODEL = 'component_v3'
-ODDS_MODEL = 'component_v3_odds'
-HOME_MODELS = (ADVICE_MODEL, ODDS_MODEL, STANDARD_MODEL)
+ADVICE_MODEL, ODDS_MODEL = 'component_v4', 'component_v4_odds'
+PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL = 'component_v3', 'component_v3_odds'
+HOME_MODELS = (ADVICE_MODEL, ODDS_MODEL, PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL, STANDARD_MODEL)
 # Share of the promised transfer gain over four rounds that came true in the 2025-26
-# season test (notes/model_v3.md, notes/odds_blend.md, notes/season_backtest.md).
-GAIN_KEPT = {ADVICE_MODEL: .55, ODDS_MODEL: .58, STANDARD_MODEL: .65}
+# season test (notes/model_v4.md, notes/model_v3.md, notes/odds_blend.md, notes/season_backtest.md).
+GAIN_KEPT = {ADVICE_MODEL: .90, ODDS_MODEL: .94, PREVIOUS_MODEL: .55, PREVIOUS_ODDS_MODEL: .58, STANDARD_MODEL: .65}
 
 
 def model_label(family):
@@ -69,15 +71,19 @@ def latest_for_deadline(reports, event, deadline_at, model=ADVICE_MODEL):
 
 
 def advice_row(reports, event, deadline_at, use_odds):
-    """The run Mit hold shows. With odds chosen, v3 steps in when the odds run is missing or older."""
-    plain = latest_for_deadline(reports, event, deadline_at)
-    odds = latest_for_deadline(reports, event, deadline_at, ODDS_MODEL) if use_odds else None
-    if odds and plain:
-        from fpl_model.label_contracts import utc
-        # The autopilot saves both within minutes; a clearly newer v3 run has newer injury news.
-        if utc(plain['created_at'])-utc(odds['created_at']) > timedelta(hours=1):
-            return plain
-    return odds or plain
+    """The run Mit hold shows. With odds chosen, the plain run steps in when the odds run is missing or older.
+
+    The previous model is shown until the current one has been run for this deadline.
+    """
+    from fpl_model.label_contracts import utc
+    for plain_model, odds_model in ((ADVICE_MODEL, ODDS_MODEL), (PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL)):
+        plain = latest_for_deadline(reports, event, deadline_at, plain_model)
+        odds = latest_for_deadline(reports, event, deadline_at, odds_model) if use_odds else None
+        if odds and plain and utc(plain['created_at'])-utc(odds['created_at']) > timedelta(hours=1):
+            return plain  # the autopilot saves both within minutes; a clearly newer run has newer injury news
+        if odds or plain:
+            return odds or plain
+    return None
 
 
 def same_team(report, profile):
@@ -123,7 +129,9 @@ def week_checklist(*, event, deadline_at, last_finished_event, data_ready, data_
     def saved(model):
         return latest_for_deadline(reports, event, deadline_at, model)
 
-    advice, reference = saved(ADVICE_MODEL) or saved(ODDS_MODEL), saved(STANDARD_MODEL)
+    advice = next((r for r in map(saved, HOME_MODELS[:4]) if r), None)
+    # The rounds are fixed in advance: both earlier models must be there to compare with.
+    reference = saved(STANDARD_MODEL) if saved(PREVIOUS_MODEL) else None
     steps = [
         dict(title='Hent nye data', state='done' if data_ready else 'todo',
              detail=f'Hentet {data_at}' if data_ready else 'Brug «Hent seneste data» nedenfor'),
@@ -136,7 +144,7 @@ def week_checklist(*, event, deadline_at, last_finished_event, data_ready, data_
     ]
     if event in ASSESSMENT_EVENTS:
         steps.append(dict(title='Gem sammenligning', state='done' if reference else 'todo',
-                          detail=('Gemt' if reference else 'Autopiloten kører også den tidligere model, så vi kan se, hvem der har ret'),
+                          detail=('Gemt' if reference else 'Autopiloten kører også de tidligere modeller, så vi kan se, hvem der har ret'),
                           created_at=reference['created_at'] if reference else None))
     if last_finished_event:
         done = last_finished_event in reviewed

@@ -264,7 +264,7 @@ def decision_card_html(decision, *, event, names, stale=False, chip=None, data_a
     check_html = (f'<p class="lab-decision-check"><strong>Før du handler:</strong> {"; ".join(checks)}.</p>'
                   if checks and not stale and not data_attention else '')
     kept = GAIN_KEPT.get(model_family(decision.get('model')))
-    kept_note = (f' Regn med mindre: i testen på en hel sæson holdt cirka {kept:.0%} af den lovede gevinst.'.replace('%', ' %')
+    kept_note = (f' I testen på en hel sæson holdt cirka {kept:.0%} af den lovede gevinst.'.replace('%', ' %')
                  if kept and decision['horizon_gain'] > .05 else '')
     stale_note = (' Indstillinger eller hold er ændret. Genberegn før du handler.' if stale else '')
     data_note = (' Opdatér data og genberegn, før du følger forslaget.' if data_attention else '')

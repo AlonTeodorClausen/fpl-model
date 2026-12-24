@@ -295,7 +295,7 @@ def _saved_report_picker(root, state_prefix):
             st.caption('Ingen gemte transferforslag endnu.')
             return
         if models:
-            st.caption('Model v3 giver rådene fra GW17; før det var det den tidligere model. Forsøg findes i Transferlaboratoriet.')
+            st.caption('Model v4 giver rådene fra GW17; før det var det en tidligere model. Forsøg findes i Transferlaboratoriet.')
         def option(i):
             row=saved[i]
             parts=[f"{i+1}. "+(f"GW{row['event']} · " if row['event'] else '')+saved_comparison_option(row['path'])]
@@ -385,7 +385,7 @@ def render(*, experimental_mode=False):
     st.html('<div class="lab-kicker">FPL LAB · HOLDPLANLÆGGER</div>')
     st.title('Transferlaboratorium' if experimental_mode else 'Mit hold · næste træk' if guest else 'Justér')
     if not experimental_mode:
-        st.caption('Prognoser fra model v3' if guest else
+        st.caption('Prognoser fra model v4' if guest else
                    'Brug siden, hvis du har lavet en transfer, autopiloten ikke kender, eller vil prøve noget selv. '
                    'Et nyt forslag herfra erstatter det på Mit hold.')
     player_detail_slot=st.container()
@@ -515,7 +515,7 @@ def render(*, experimental_mode=False):
     history_gap=data.get('coverage',{}).get('history_refresh_required',False)
     st.caption(f"Priser og status hentet {friendly_time(data['as_of_at'])} · "
                f"spillerhistorik hentet {friendly_time(history_at)} · " +
-               ('Model v3' if not experimental_mode else 'Valgt forsøgsmodel nedenfor'))
+               ('Model v4' if not experimental_mode else 'Valgt forsøgsmodel nedenfor'))
     with st.expander('Data og hentetider'):
         st.write(f"Spillerpriser, status og kampplan: **{friendly_time(data['as_of_at'])}**")
         st.write(f"Kampvis historik: **{friendly_time(history_at)}**")
