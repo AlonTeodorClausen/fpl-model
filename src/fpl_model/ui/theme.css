@@ -226,6 +226,8 @@ div[data-baseweb="select"] > div, [data-testid="stNumberInput"] input,
 .home-card dl > div, .home-card dt { margin: 0 !important; padding: 0 !important; }
 .home-card dt { color: #b9dcc5; font-size: .84rem; font-weight: 500; }
 .home-card dd { color: #ffffff; font-size: clamp(1.15rem, 2.3vw, 1.5rem); font-weight: 800; letter-spacing: -.02em; margin: .15rem 0 0 !important; padding: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-chip { display: inline-block; background: #f2dc7c; color: #22301c; border-radius: 99px; font-size: 1.05rem; font-weight: 800; margin: -.5rem 0 1.3rem; padding: .3rem 1rem; }
+.home-boost { background: #f2dc7c; color: #22301c; font-size: .9rem; font-weight: 700; padding: .5rem 1rem; text-align: center; }
 .home-note { background: #ffffff1a; border-radius: 11px; color: #ffffff; font-size: .95rem; margin: 1.3rem 0 0; padding: .65rem .9rem; }
 .home-empty p { color: #dceee0; font-size: 1.05rem; line-height: 1.5; margin: 0; max-width: 60ch; }
 .home-empty h1 { margin-bottom: .6rem !important; }

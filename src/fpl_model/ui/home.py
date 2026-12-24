@@ -9,7 +9,8 @@ import json
 
 import streamlit as st
 
-from fpl_model.chips import LABELS
+from fpl_model.chip_planner import chip_lines
+from fpl_model.chips import LABELS, REBUILDS
 from fpl_model.forecast_review import model_family
 from fpl_model.label_contracts import utc
 from fpl_model.my_team import load_profile
@@ -42,28 +43,33 @@ def opponents(fixtures, clubs, team, event):
             f"({'H' if f['team_h'] == team else 'U'})" for f in sorted(games, key=lambda f: f['kickoff_time'] or '')]
 
 
-def card_html(decision, *, names, captain, last_event, days_left, deadline):
+def card_html(decision, *, names, captain, last_event, days_left, deadline, chip=None):
     """The decision and four numbers."""
     event = decision['event']
-    if decision['count'] == 0:
+    rebuild = chip in REBUILDS  # a new squad, not a list of transfers
+    if rebuild:
+        heading = f'Brug {LABELS[chip]}'
+    elif decision['count'] == 0:
         heading = 'Behold holdet'
     else:
         heading = f"Sælg {_e(_join(names(decision['out'])))}, køb {_e(_join(names(decision['in'])))}"
-    stats = [(f'Gevinst i GW{event}', f"{da(decision['next_gw_gain'], 1, sign=True)} point")] if decision['count'] else []
+    stats = [(f'Gevinst i GW{event}', f"{da(decision['next_gw_gain'], 1, sign=True)} point")] if decision['count'] or chip else []
     if last_event > event:
         stats.append((f'Hele planen, GW{event}–{last_event}', f"{da(decision['horizon_gain'], 1, sign=True)} point"))
     stats += [('Anfører', _e(captain)), ('Bank bagefter', f"£{da(decision['bank_after']/10)}m")]
     note = ''
-    if decision['count'] and decision['next_gw_gain'] < 1:
+    if chip:
+        note = '<p class="home-note">Aktivér først chippen tæt på deadline. En skade kan ændre valget, og den kan kun bruges én gang.</p>'
+    elif decision['count'] and decision['next_gw_gain'] < 1:
         note = '<p class="home-note">Det er tæt på lige. Vent gerne med at handle til tættere på deadline.</p>'
     return (f'<section class="home-card" aria-label="Forslag til GW{event}">'
             f'<div class="home-when"><span>GW{event}</span><span>Deadline {_e(deadline)} · {_e(days_left)}</span></div>'
-            f'<h1>{heading}</h1><dl>'
+            f'<h1>{heading}</h1>'+(f'<p class="home-chip">Brug {LABELS[chip]}</p>' if chip and not rebuild else '')+'<dl>'
             + ''.join(f'<div><dt>{label}</dt><dd>{value}</dd></div>' for label, value in stats)
             + f'</dl>{note}</section>')
 
 
-def pitch_html(rows, lineup, *, new=(), media, games, flags, event):
+def pitch_html(rows, lineup, *, new=(), media, games, flags, event, chip=None):
     """Starting eleven and bench. Fits a phone without sideways scrolling."""
     pool = {r['player_id']: r for r in rows}
 
@@ -89,15 +95,19 @@ def pitch_html(rows, lineup, *, new=(), media, games, flags, event):
     order = {pid: 'Målmand' if pool[pid]['position'] == 1 else f'{n}. reserve' for n, pid in enumerate(lineup['bench'])}
     bench = ''.join(token(i, order[i]) for i in lineup['bench'])
     return (f'<div class="home-pitch" role="group" aria-label="Startopstilling">{lines}</div>'
-            f'<div class="home-bench" role="group" aria-label="Bænk i rækkefølge">{bench}</div>')
+            + ('<div class="home-boost">Bench Boost: alle fire på bænken tæller med</div>' if chip == 'bench_boost' else '')
+            + f'<div class="home-bench" role="group" aria-label="Bænk i rækkefølge">{bench}</div>')
 
 
-def why(report, plan, decision, *, chips=None):
+def why(report, plan, decision, *, chips=()):
     """At most three plain sentences, all from the saved report."""
     event = decision['event']
     rows = {r['player_id']: r for r in by_event(report['players_by_event'], event)}
     lines = []
-    if decision['count'] == 1:
+    first_chip = plan['steps'][0].get('chip')
+    if first_chip in REBUILDS:
+        pass  # the chip line says it
+    elif decision['count'] == 1:
         sold, bought = rows[decision['out'][0]], rows[decision['in'][0]]
         lines.append(f"**{bought['name']}** ventes at give {da(bought['xp'])} point på {bought['expected_minutes']:.0f} minutter i GW{event}. "
                      f"**{sold['name']}** står til {da(sold['xp'])} point på {sold['expected_minutes']:.0f} minutter.")
@@ -105,21 +115,21 @@ def why(report, plan, decision, *, chips=None):
         total = lambda ids: da(sum(rows[i]['xp'] for i in ids))
         lines.append(f"De nye spillere ventes at give {total(decision['in'])} point i GW{event}, dem du sælger {total(decision['out'])}.")
     else:
-        later = next((s for s in plan['steps'][1:] if s['in']), None)
+        later = next((s for s in plan['steps'][1:] if s['in'] and s.get('chip') not in REBUILDS), None)
         text = f'Ingen transfer er bedre end at gemme den i GW{event}.'
         if later:
             names = lambda ids: _join(rows[i]['name'] for i in ids)
             text += f" Planen er at købe {names(later['in'])} for {names(later['out'])} i GW{later['event']}."
         lines.append(text)
+    lines += chips
     paired = plan.get('paired_horizon')
     if paired and decision['plan_id'] != 'hold':
-        kept = GAIN_KEPT.get(model_family(report['forecast'].get('model_version')))
+        # The tested share is for transfers alone, so it is not claimed for a plan with chips.
+        kept = None if any(s.get('chip') for s in plan['steps']) else GAIN_KEPT.get(model_family(report['forecast'].get('model_version')))
         lines.append(f"Planen slår at beholde holdet i {paired['p_beat_hold']*100:.0f} % af simuleringerne. "
                      f"Typisk ender den mellem {da(paired['gain_p10'], 0, sign=True)} og {da(paired['gain_p90'], 0, sign=True)} point."
                      + (f' I vores test holdt cirka {kept*100:.0f} % af den lovede gevinst.' if kept else ''))
-    if chips:
-        lines.append(chips)
-    return lines
+    return lines[:3]
 
 
 def chip_line(profile, event):
@@ -128,9 +138,9 @@ def chip_line(profile, event):
     rows = ((profile or {}).get('chip_inventory') or {}).get('halves', {}).get(half, {})
     left = [LABELS[n] for n, r in rows.items() if r['status'] == 'available']
     if not left or last-event > 4:
-        return None
+        return []
     rounds = last-event+1
-    return f"**{_join(left)}** skal bruges senest i GW{last}, altså inden for {rounds} runde{'r' if rounds != 1 else ''}."
+    return [f"**{_join(left)}** skal bruges senest i GW{last}, altså inden for {rounds} runde{'r' if rounds != 1 else ''}."]
 
 
 def _go(page):
@@ -202,29 +212,34 @@ def render():
         st.warning(f"Data er fra {friendly_time(data['as_of_at'])}. Hent nye på siden Justér, før du handler.")
     weeks = [s['event'] for s in plan['steps']]
     st.html(card_html(decision, names=name, captain=rows[by_event(plan['lineups'], decision['event'])['captain']]['name'],
-                      last_event=weeks[-1], days_left=days_left, deadline=friendly_time(event['deadline_time'])))
+                      chip=plan['steps'][0].get('chip'), last_event=weeks[-1], days_left=days_left, deadline=friendly_time(event['deadline_time'])))
 
+    used = {s['event']: LABELS[s['chip']] for s in plan['steps'] if s.get('chip')}
+    label = lambda e: f'GW{e}'+(f' · {used[e]}' if e in used else '')
     shown = weeks[0]
     if len(weeks) > 1:
-        shown = st.segmented_control('Runde', weeks, default=weeks[0], format_func=lambda e: f'GW{e}',
+        shown = st.segmented_control('Runde', weeks, default=weeks[0], format_func=label,
                                      key=f"home_week_{report.get('created_at')}", label_visibility='collapsed') or weeks[0]
     step = next(s for s in plan['steps'] if s['event'] == shown)
     if shown != weeks[0]:
         week_names = {r['player_id']: r['name'] for r in by_event(report['players_by_event'], shown)}
         move = (f"Planlagt: sælg {_join(week_names[i] for i in step['out'])}, køb {_join(week_names[i] for i in step['in'])}."
                 if step['in'] else 'Ingen transfer planlagt.')
+        if step.get('chip') in REBUILDS:
+            move = ('Free Hit: holdet her gælder kun denne runde. Bagefter får du dit eget tilbage.'
+                    if step['chip'] == 'free_hit' else 'Wildcard: et nyt hold uden pointfradrag.')
         st.caption(move+' Planen regnes ud igen før hver deadline og kan nå at ændre sig.')
     clubs = {t['id']: t.get('short_name', '?') for t in data['teams']}
     teams = {p['id']: p['team'] for p in data['players']}
     flags = {p['id']: f"{p['chance_of_playing_next_round']} %" if p.get('chance_of_playing_next_round') is not None else 'Tvivl'
              for p in data['players'] if p.get('status') not in ('a', None)}
-    st.html(pitch_html(by_event(report['players_by_event'], shown), by_event(plan['lineups'], shown), new=step['in'],
+    st.html(pitch_html(by_event(report['players_by_event'], shown), by_event(plan['lineups'], shown), new=() if step.get('chip') in REBUILDS else step['in'], chip=step.get('chip'),
                        media=official_media(data['players'], data['teams']), flags=flags if shown == weeks[0] else {}, event=shown,
                        games=lambda pid: opponents(data['fixtures'], clubs, teams.get(pid), shown)))
     st.caption('Tallet er spillerens forventede point. Anførerens tæller dobbelt. Tryk på en spiller for at se prognosen.')
 
     st.subheader('Hvorfor?')
-    st.markdown('\n'.join('- '+line for line in why(report, plan, decision, chips=chip_line(profile, event['id']))))
+    st.markdown('\n'.join('- '+line for line in why(report, plan, decision, chips=chip_lines(report.get('chip_advice'), event['id']) or chip_line(profile, event['id']))))
 
     finished = [e['id'] for e in data['events'] if e.get('finished') and e.get('data_checked')]
     transfers = profile['free_transfers']

@@ -69,10 +69,12 @@ def render_chip_inventory(profile,data):
     return result
 
 
-def render_chip_schedule(profile,events,data,origin_at):
+def render_chip_schedule(profile,events,data,origin_at,suggested=None):
+    """suggested: the saved chip plan, used until the user picks something else."""
+    suggested=suggested or {}
     inv=normalize_chip_inventory(profile);plan={};active=inv.get('active_chip')
     with st.expander('Chips i denne plan · vælg uge',expanded=False):
-        st.caption('Manuelt chipvalg i 1–4 GWs. Automatisk chipstrategi frem til GW19 er endnu ikke implementeret.')
+        st.caption('Autopilotens plan for chips, der snart udløber, er valgt på forhånd. Du kan ændre den her.')
         deadline=next((e['deadline_time'] for e in data['events'] if e['id']==19),None)
         st.write('Første sæt udløber ved GW19-deadlinen: '+(deadline or 'ikke tilgængelig i dette snapshot'))
         for event in events:
@@ -82,6 +84,7 @@ def render_chip_schedule(profile,events,data,origin_at):
             if binding:
                 options=[active['name']];st.info(f"GW{event}: {LABELS[active['name']]} er allerede aktiv.")
             key=editor_key(f'owned_chip_schedule_{event}')
+            if key not in st.session_state and event in suggested and suggested[event] in options:st.session_state[key]=suggested[event]
             if st.session_state.get(key) not in options:st.session_state[key]=options[0]
             choice=st.selectbox(f'Chip · GW{event}',options,key=key,format_func=lambda c:LABELS.get(c,'Ingen chip'),disabled=bool(binding))
             if choice:plan[event]=choice
