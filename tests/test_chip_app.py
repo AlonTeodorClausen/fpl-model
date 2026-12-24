@@ -1,4 +1,4 @@
-from app_pages import planner_app
+from app_pages import open_tool, planner_app
 from pathlib import Path
 from streamlit.testing.v1 import AppTest
 from test_my_team_app import setup
@@ -32,7 +32,7 @@ def test_standard_main_and_chip_workflow(monkeypatch,tmp_path):
 def test_analysis_still_has_model_choices(monkeypatch,tmp_path):
     setup(monkeypatch,tmp_path);save_profile(ready_profile(),tmp_path/'data/processed/my_team.json')
     app=planner_app(str(ROOT/'app.py')).run(timeout=30)
-    next(w for w in app.radio if w.label=='Side').set_value('Analyse og eksperimenter').run(timeout=30)
+    open_tool(app, 'analyse')
     next(w for w in app.radio if w.label=='Analysevisning').set_value('Transferlaboratorium').run(timeout=30)
     assert not app.exception
     assert next(w for w in app.selectbox if w.label=='Prognosemodel').options==['Model v3 · bruges på Mit hold','Tidligere model','Odds til angreb og forsvar · William Hill']
@@ -67,7 +67,7 @@ def test_lab_editor_uses_its_own_widget_keys(monkeypatch,tmp_path):
     app=planner_app(str(ROOT/'app.py')).run(timeout=30)
     saved=ready_profile()
     assert app.session_state['owned_free']==saved['free_transfers']
-    next(w for w in app.radio if w.label=='Side').set_value('Analyse og eksperimenter').run(timeout=30)
+    open_tool(app, 'analyse')
     next(w for w in app.radio if w.label=='Analysevisning').set_value('Transferlaboratorium').run(timeout=30)
     assert not app.exception
     assert app.session_state['lab_owned_free']==saved['free_transfers']

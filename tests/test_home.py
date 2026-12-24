@@ -1,11 +1,12 @@
 """Mit hold shows the saved answer, the pitch and why, and never calculates."""
 import json
+import re
 from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from app_pages import planner_app
+from app_pages import open_tool, planner_app, show_page
 from fpl_model.my_team import load_profile, save_profile
 from fpl_model.ui import home
 from test_my_team import profile
@@ -38,7 +39,10 @@ def test_front_page_shows_answer_pitch_and_why_without_controls(saved, monkeypat
     assert 'home-card' in html and 'Startopstilling' in html and 'Bænk i rækkefølge' in html
     assert html.count('class="home-player') == 15
     assert [h.value for h in app.subheader] == ['Hvorfor?']
-    assert not app.button and not app.number_input and not app.selectbox and not app.dataframe
+    assert html.count('<div popover id="spiller-5-') == 15
+    assert all(html.count(f'popovertarget="{i}"') == 2 for i in re.findall(r'popover id="([^"]+)"', html))
+    assert [b.label for b in app.button] == ['Ret holdet, eller regn på noget andet']
+    assert not app.number_input and not app.selectbox and not app.dataframe
 
 
 def test_missing_team_or_suggestion_leads_to_juster(monkeypatch, tmp_path):
@@ -61,7 +65,18 @@ def test_changed_team_is_flagged(saved):
     assert any('Dit hold er ændret' in w.value for w in app.warning)
 
 
-def test_player_link_opens_the_saved_forecast_and_leads_back(saved, monkeypatch):
+def test_menu_has_three_pages_and_tools_lead_back(saved):
+    app = AppTest.from_file(APP).run(timeout=30)
+    assert next(w for w in app.segmented_control if w.label == 'Side').options == ['Mit hold', 'Udvikling', 'Dokumentation']
+    app.button[0].click().run(timeout=60)
+    assert not app.exception and [t.value for t in app.title] == ['Justér']
+    next(b for b in app.button if b.label == 'Tilbage til Mit hold').click().run(timeout=30)
+    assert not app.exception and 'home-card' in markup(app) and 'vis' not in app.query_params
+    open_tool(app, 'ukendt')
+    assert not app.exception and 'home-card' in markup(app)
+
+
+def test_player_link_in_the_planner_opens_the_saved_forecast(saved, monkeypatch):
     import fpl_model.ui.my_team as planner
     monkeypatch.setattr(planner, 'forecast_bundle', lambda *a, **k: pytest.fail('calculated'))
     app = AppTest.from_file(APP)
@@ -72,9 +87,18 @@ def test_player_link_opens_the_saved_forecast_and_leads_back(saved, monkeypatch)
     assert [t.value for t in app.title] == ['Justér']
     assert any('Spillerprognose' in h.value for h in app.subheader)
     assert any(c.value.startswith('GW6 · ') for c in app.caption)
-    app.sidebar.radio[0].set_value('Mit hold').run(timeout=30)
+    next(b for b in app.button if b.label == 'Tilbage til Mit hold').click().run(timeout=30)
     assert not app.exception and 'home-card' in markup(app)
     assert 'player_id' not in app.query_params
+
+
+def test_player_card_escapes_text_and_marks_the_round():
+    row = dict(name='<b>', position=3, xp=4.4, p10=1., p90=9., expected_minutes=80.4, p_start=.94)
+    html = home.player_html(7, 17, {17: row, 18: dict(row, xp=2.2)}, media={}, club='A&B', price=62, news='<i>Skadet',
+                            games=lambda pid, e: ['LIV (H)'] if e == 17 else [])
+    assert '&lt;b&gt;' in html and 'A&amp;B' in html and '&lt;i&gt;Skadet' in html and '<i>Skadet' not in html
+    assert html.count('is-shown') == 1 and 'width:50%' in html and 'ingen kamp' in html
+    assert '4,4 point' in html and '1 til 9' in html and '94 %' in html and '£6,2m' in html
 
 
 def test_planner_looks_as_far_ahead_as_the_autopilot(saved):

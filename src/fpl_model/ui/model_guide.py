@@ -1,4 +1,4 @@
-"""Read-only, code-grounded methodology for the forecast and decision model."""
+"""The formulas behind the forecast and the decision; a tab on Dokumentation."""
 import streamlit as st
 
 from fpl_model.forecast_review import model_family
@@ -50,18 +50,10 @@ def _decimal(value, places=3):
 def render():
     config = BaselineConfig()
     standard = model_version(config)
-    st.title('Sådan virker modellen')
-    st.markdown('**Mit hold bruger model v3.** Den regner sig frem i tre trin: hvor meget hver spiller '
-                'kommer til at spille, hvor mange mål og assists det plejer at give mod netop den modstander, '
-                'og hvad det bliver til i point. Runden simuleres tusindvis af gange, så du får både et gennemsnit '
-                'og et realistisk spænd.')
-    st.markdown('**Hvad er bevist?** Prognoserne var bedre end den tidligere models i alle 35 runder af 2025/26, '
-                'en sæson v3 ikke er trænet på. Transferrådene slog et simpelt pointgennemsnit med 28 point på den '
-                'sæson, men usikkerheden er så stor, at det kan være held. Cirka 55 % af den lovede gevinst holdt.')
     st.caption(f'Formlerne herunder beskriver den tidligere model, `{standard}`, som v3 bygger videre på. '
                'Forskellene er spilletid (afsnit 2) og holdstyrke (afsnit 3). Den tidligere model gemmes stadig '
                'hver runde som sammenligning.')
-    for key, area in (('transfer_result', 'Mit hold'), ('lab_transfer_result', 'Analyse og eksperimenter')):
+    for key, area in (('transfer_result', 'Justér'), ('lab_transfer_result', 'Transferlaboratorium')):
         report = st.session_state.get(key)
         forecast = report.get('forecast') if isinstance(report, dict) else None
         if isinstance(forecast, dict) and forecast.get('model_version'):
@@ -240,5 +232,5 @@ def render():
         st.markdown('Fordelingerne er endnu ikke dokumenteret kalibrerede. Uafhængige '
                     'spiller-minutter, skader, bonus og manglende fælles hold-XI kan give '
                     'systematiske fejl. Gemte sammenligninger og faktisk efterkontrol '
-                    'findes under **Analyse og eksperimenter**; intet eksperiment bliver '
+                    'findes på siden **Udvikling**; intet eksperiment bliver '
                     'automatisk ny standard.')

@@ -126,6 +126,6 @@ def week_checklist(*, event, deadline_at, last_finished_event, data_ready, data_
         saved_before = any(r['event'] == last_finished_event and r['model'] in (ADVICE_MODEL, STANDARD_MODEL)
                            and _before(r['created_at'], r['deadline_at']) for r in reports)
         steps.append(dict(title=f'Efterkontrol af GW{last_finished_event}', state='done' if done else 'todo' if saved_before else 'skip',
-                          detail=('Gemt' if done else 'Hent data, og brug Analyse og eksperimenter → Efter runden'
+                          detail=('Gemt' if done else 'Autopiloten laver den ved næste kørsel'
                                   if saved_before else 'Ingen prognose blev gemt før deadline')))
     return steps

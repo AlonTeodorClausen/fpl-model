@@ -1,6 +1,6 @@
 # Modelforsøg · status
 
-Samme oversigt vises under **Analyse og eksperimenter**. Kilden er `src/fpl_model/experiment_overview.py`. Pensionerede forsøg kan ikke længere vælges i appen. Koden, rapporterne og noterne ligger i git-historikken, og gemte forslag, der brugte dem, kan stadig åbnes.
+Samme oversigt vises på **Dokumentation → Alle forsøg**. Kilden er `src/fpl_model/experiment_overview.py`. Pensionerede forsøg kan ikke længere vælges i appen. Koden, rapporterne og noterne ligger i git-historikken, og gemte forslag, der brugte dem, kan stadig åbnes.
 
 | Forsøg | Status | Ændrer | Resultat |
 |---|---|---|---|

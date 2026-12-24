@@ -1,5 +1,5 @@
 """Streamlit smoke test uses synthetic offline data, not local user snapshots."""
-from app_pages import planner_app
+from app_pages import open_tool, planner_app
 from pathlib import Path
 from streamlit.testing.v1 import AppTest
 from test_prototype import data
@@ -7,7 +7,7 @@ from test_prototype import data
 
 def open_analysis():
     app = planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
-    next(w for w in app.radio if w.label=='Side').set_value('Analyse og eksperimenter').run(timeout=30)
+    open_tool(app, 'analyse')
     return app
 
 
@@ -21,7 +21,7 @@ def test_app_runs_forecasts_optimization_and_evaluation(monkeypatch,tmp_path):
     monkeypatch.setattr(service,'save_run',lambda report,output=None:tmp_path/'saved')
     app=open_analysis()
     assert not app.exception
-    app.button[0].click().run(timeout=60)
+    next(b for b in app.button if b.label=='Kør prognose, simulation og optimering').click().run(timeout=60)
     assert not app.exception
     assert len(app.metric)==4 and len(app.dataframe)>=2
     next(w for w in app.number_input if w.label=='Budget (£m, ny trup)').set_value(90.).run(timeout=30)
@@ -44,7 +44,7 @@ def test_app_shows_coverage_and_grouped_evaluation_without_fetching(monkeypatch,
     app=open_analysis()
     assert not app.exception
     assert any('Dækning' in e.value for e in app.markdown)
-    app.button[0].click().run(timeout=60)
+    next(b for b in app.button if b.label=='Kør prognose, simulation og optimering').click().run(timeout=60)
     assert not app.exception
     assert any('Pr. position' in e.value for e in app.markdown)
     assert any('Pr. gameweek' in e.value for e in app.markdown)

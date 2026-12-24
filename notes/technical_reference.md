@@ -38,7 +38,7 @@ Publicér fælles gæstedata eksplicit som operatør, adskilt fra appens genkør
 
 Et publiceringsforsøg kræver komplet spillerhistorik, en verificeret fremtidig officiel deadline, ingen påbegyndte/uafklarede kampe og en kontekst højst 24 timer gammel ved kontrollen. Det opretter en uforanderlig rapport under `artifacts/public_data/runs/` og skifter først derefter atomisk `active.json` til den nye version. Delvis indsamling eller manglende readiness lader den tidligere aktive version stå; gæsteappen viser stadig dens faktiske hentetider og advarer, hvis den siden er blevet gammel. Operatøren skal derfor køre kommandoen igen efter behov. Disse genererede rapporter og rå snapshots er gitignored.
 
-På **Analyse og eksperimenter** ligger den hidtidige enkelt-GW-prototype, spillerforklaringer, retrospektiv evaluering og gemte prior-/oddsforsøg. Den gamle optimering er fortsat til en ny trup til købspriser. Se [transferforløb og antagelser](my_team_transfers.md).
+På **Analyse og eksperimenter** (`?vis=analyse`, ikke i menuen) ligger den hidtidige enkelt-GW-prototype, spillerforklaringer, retrospektiv evaluering og gemte prior-/oddsforsøg. Den gamle optimering er fortsat til en ny trup til købspriser. Se [transferforløb og antagelser](my_team_transfers.md).
 
 Kun hvis pakkerne mangler: `.venv/bin/python -m pip install -r requirements.lock` (eller `make install`). Versionerne er afprøvet med projektets Python 3.14.
 
