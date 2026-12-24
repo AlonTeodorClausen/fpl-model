@@ -9,7 +9,7 @@ from fpl_model.forecast_review import (
     STANDARD_MODEL, event_readiness, read_official_context, review_forecast, reviewable_forecasts,
 )
 from fpl_model.label_contracts import utc
-from fpl_model.saved_reports import ADVICE_MODEL, MODEL_LABELS
+from fpl_model.saved_reports import ADVICE_MODEL, HOME_MODELS, MODEL_LABELS
 from fpl_model.io import SnapshotIntegrityError
 from fpl_model.prediction_evaluation import _sha
 from fpl_model.prototype_data import snapshot_paths
@@ -44,7 +44,7 @@ def preferred_review_index(choices,context,now):
         if utc(choice['deadline_at'])>utc(now) or not recorded_before_cutoff(choice):
             continue
         # Only runs that gave the advice open by default, never an experiment.
-        if choice.get('format')=='daily_transfer' and choice.get('model') not in (None,STANDARD_MODEL,ADVICE_MODEL):
+        if choice.get('format')=='daily_transfer' and choice.get('model') not in (None,*HOME_MODELS):
             continue
         if context is not None and event_readiness(context,choice['event'])['status']=='context_final_labels_still_required':
             eligible.append(i)

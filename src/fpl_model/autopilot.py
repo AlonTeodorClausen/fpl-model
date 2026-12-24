@@ -5,7 +5,8 @@ finished rounds, save one forecast per model for the next deadline and write a
 short briefing. It never logs in to FPL and never changes the FPL team.
 
 Safe to start often: `due` answers from local files whether anything needs
-doing, so an unnecessary start makes no network request.
+doing, so an unnecessary start makes no network request. Betting odds are fetched
+with the user's own key, once per run in the last 36 hours before a deadline.
 """
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -25,7 +26,9 @@ from fpl_model.prototype_data import snapshot_paths
 from fpl_model.quick_refresh import (load_current_inputs, refresh_official_data,
                                      select_history_snapshot)
 from fpl_model.readiness import assess_deadline_readiness
-from fpl_model.saved_reports import ADVICE_MODEL, GAIN_KEPT, model_label, saved_reports
+from fpl_model.market_blend import latest_market
+from fpl_model.preferences import use_odds
+from fpl_model.saved_reports import ADVICE_MODEL, GAIN_KEPT, ODDS_MODEL, model_label, saved_reports
 from fpl_model.sequence_planner import compare_sequences
 from fpl_model.team_import import capture_team, make_draft
 from fpl_model.transfer_planner import forecast_bundle, save_report
@@ -94,6 +97,26 @@ def due(state, now):
 
 # The advice first; the earlier model is saved too, as the protocol's reference.
 MODELS = ((ADVICE_MODEL, model_v3), (STANDARD_MODEL, lambda: None))
+
+
+def fetch_fresh_odds(root):
+    """One request with the user's own key. Odds are optional, so this never stops a run."""
+    from fpl_model.data_sources.the_odds_api import fetch_odds, local_key
+    from fpl_model.io import SnapshotStateError, SnapshotWriter
+    try:
+        key = local_key(Path(root)/'.env')
+    except ValueError:
+        return 'ingen nøgle til odds'
+    try:
+        writer = SnapshotWriter(Path(root)/'data/raw')
+        result = fetch_odds(writer, api_key=key)
+        try:
+            writer.finalize()
+        except SnapshotStateError:
+            pass  # kept unfinished; it is never read as odds
+        return 'hentet' if result.status == 'success' else 'odds kunne ikke hentes'
+    except Exception as exc:  # the message may hold the request address, so only its type is used
+        return f'odds kunne ikke hentes ({type(exc).__name__})'
 
 
 def current_team(root, data, entry_id, now):
@@ -209,31 +232,42 @@ def run(root, *, entry_id, now=None, force=False, log=print, request_interval=.5
         deadlines = {e['id']: e['deadline_time'] for e in data['events']}
         upcoming = sorted(i for i, d in deadlines.items() if utc(d) > checked)
         profile, team_source = current_team(root, data, entry_id, checked)
-        forecasts, problem = [], None
+        forecasts, problem, odds = [], None, None
         if not upcoming:
             problem = 'Ingen kommende deadline.'
         elif readiness['new_forecast_status'] != 'ready':
             problem = 'Data er ikke komplette: '+', '.join(readiness['reasons'])
         else:
             events = upcoming[:HORIZON]
+            if utc(deadlines[events[0]])-checked <= FORECAST_WINDOW:
+                log(f'Odds: {fetch_fresh_odds(root)}')
+            market = latest_market(raw, data, events[0], _now())
+            matches = sum(f.get('event') == events[0] for f in data['fixtures'])
+            odds = dict(matches=matches, used=len(market['goals']) if market else 0,
+                        available_at=market['available_at'] if market else None)
             other = None
             # The reference first, so the advice can say whether the two models agree on the chips.
-            for family, evolution in reversed(MODELS):
+            for family, evolution in (*reversed(MODELS), *([(ODDS_MODEL, model_v3)] if market else [])):
                 bundle = forecast_bundle(data, events, BaselineConfig(), origin_at=_now().isoformat(),
                                          cache_root=root/'artifacts/transfer_forecasts', draws=DRAWS, seed=SEED,
-                                         availability_policy='short_doubt_next_gw', evolution=evolution())
+                                         availability_policy='short_doubt_next_gw', evolution=evolution(),
+                                         market=market if family == ODDS_MODEL else None)
                 chips = plan_chips(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL)
-                advises = family == ADVICE_MODEL
+                advises = family != STANDARD_MODEL
                 report = compare_sequences(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL,
                                            chip_plan={int(e): c for e, c in chips['chosen']['chips'].items()} if chips and advises else {})
                 if chips:
                     report['chip_advice'] = dict(chips, other=other) if advises else chips
-                    other = dict(model=family, chips=chips['chips'])
+                    if not advises:
+                        other = dict(model=family, chips=chips['chips'])
                 report['input_readiness'] = dict(readiness, explicitly_accepted=False)
                 path = save_report(report, root/'artifacts/transfers')
                 forecasts.insert(0, dict(advice(report), report=str(path)))
                 log(f'Gemt GW{events[0]} · {model_label(family)}')
 
+        prefers_odds = use_odds(root)
+        first = ODDS_MODEL if prefers_odds and odds and odds['used'] else ADVICE_MODEL
+        forecasts.sort(key=lambda f: f['model'] != first)  # what the user has chosen leads the briefing
         pool = {p['id']: p for p in data['players']}
         squad = [pool[p['player_id']] for p in profile['players']]
         doubts = [dict(name=p['web_name'], news=p.get('news') or '', chance=p.get('chance_of_playing_next_round'))
@@ -248,7 +282,7 @@ def run(root, *, entry_id, now=None, force=False, log=print, request_interval=.5
                      team=dict(source=team_source, bank=profile['bank'], free_transfers=profile['free_transfers'],
                                transfers_made=profile['transfers_made'], doubts=doubts,
                                chips=_remaining_chips(profile, upcoming[0] if upcoming else 38)),
-                     forecasts=forecasts, reviews=reviews)
+                     forecasts=forecasts, reviews=reviews, odds=dict(odds, chosen=prefers_odds) if odds else None)
         state['briefing'] = briefing(state)
         _write(folder/'state.json', json.dumps(state, ensure_ascii=False, indent=2)+'\n')
         _write(folder/'briefing.md', state['briefing'])
@@ -294,6 +328,11 @@ def briefing(state):
                 lines.append(f"- Regn med mindre: i testen holdt cirka {GAIN_KEPT[main['model']]*100:.0f} % af den lovede gevinst")
         lines += [f"- Anfører: **{main['captain']}** (vice: {main['vice_captain']})",
                   f"- Bænk: {', '.join(main['bench'])}"]
+        odds = state.get('odds') or {}
+        if main['model'] == ODDS_MODEL and odds['used'] < odds['matches']:
+            lines.append(f"- Odds dækker {odds['used']} af {odds['matches']} kampe; resten regnes uden")
+        elif odds.get('chosen') and not odds['used']:
+            lines.append('- Der var ingen friske odds, så rådet er regnet uden')
         for other in state['forecasts'][1:]:
             same = other['sell'] == main['sell'] and other['buy'] == main['buy'] and other['captain'] == main['captain']
             view = (('er enig om transfer og anfører' if main.get('chip') else 'er enig') if same else
@@ -315,7 +354,8 @@ def briefing(state):
                       f"GW{team['chips']['last_event']} ({left} runde{'r' if left != 1 else ''} tilbage).", '']
     # One line per round: the advice then given, which was the earlier model before GW17.
     seen = {(r['event'], r['model']) for r in state['reviews']}
-    advised = {e: ADVICE_MODEL if (e, ADVICE_MODEL) in seen else STANDARD_MODEL for e, _ in seen}
+    order = [ODDS_MODEL] if (state.get('odds') or {}).get('chosen') else []
+    advised = {e: next((m for m in (*order, ADVICE_MODEL) if (e, m) in seen), STANDARD_MODEL) for e, _ in seen}
     for r in state['reviews']:
         if r['suggested'] is not None and r['model'] == advised.get(r['event']):
             lines += [f"**GW{r['event']} bagefter:** forslaget gav {r['suggested']:.0f} point mod {r['hold']:.0f} "

@@ -285,8 +285,8 @@ def _saved_report_picker(root, state_prefix):
     Mit hold lists only the models that give or gave its advice, so an experiment
     can never be mistaken for the week's suggestion; the lab lists every model.
     """
-    from fpl_model.saved_reports import ADVICE_MODEL,STANDARD_MODEL,model_label
-    models=(ADVICE_MODEL,STANDARD_MODEL) if state_prefix=='' else None
+    from fpl_model.saved_reports import HOME_MODELS,model_label
+    models=HOME_MODELS if state_prefix=='' else None
     with st.expander('Åbn tidligere transferforslag'):
         files=list((root/'artifacts/transfers').glob('*/report.json'))
         fingerprint=tuple(sorted((str(p),p.stat().st_mtime_ns) for p in files))
@@ -320,13 +320,14 @@ def _checklist_inputs(root, fingerprint):
 
 def _open_latest_suggestion(root, data, now):
     """Show the coming GW's saved suggestion (usually the autopilot's) without a click."""
-    from fpl_model.saved_reports import ADVICE_MODEL,latest_for_deadline
+    from fpl_model.preferences import use_odds
+    from fpl_model.saved_reports import HOME_MODELS,advice_row
     future=[e for e in data['events'] if utc(e['deadline_time'])>now]
     if not future:
         return
     event=min(future,key=lambda e:e['id'])
     fingerprint=tuple(sorted((str(p),p.stat().st_mtime_ns) for p in (root/'artifacts/transfers').glob('*/report.json')))
-    row=latest_for_deadline(_saved_reports_cached(str(root),(ADVICE_MODEL,),fingerprint),event['id'],event['deadline_time'])
+    row=advice_row(_saved_reports_cached(str(root),HOME_MODELS,fingerprint),event['id'],event['deadline_time'],use_odds(root))
     if row is None:
         return
     try:
@@ -339,13 +340,14 @@ def _open_latest_suggestion(root, data, now):
 
 def _saved_chip_advice(root, data, now, profile):
     """The chip plan in the coming GW's saved suggestion, if it is for this very team."""
-    from fpl_model.saved_reports import ADVICE_MODEL,latest_for_deadline,same_team
+    from fpl_model.preferences import use_odds
+    from fpl_model.saved_reports import HOME_MODELS,advice_row,same_team
     future=[e for e in data['events'] if utc(e['deadline_time'])>now]
     if not future:
         return None
     event=min(future,key=lambda e:e['id'])
     fingerprint=tuple(sorted((str(p),p.stat().st_mtime_ns) for p in (root/'artifacts/transfers').glob('*/report.json')))
-    row=latest_for_deadline(_saved_reports_cached(str(root),(ADVICE_MODEL,),fingerprint),event['id'],event['deadline_time'])
+    row=advice_row(_saved_reports_cached(str(root),HOME_MODELS,fingerprint),event['id'],event['deadline_time'],use_odds(root))
     try:
         report=json.loads(row['path'].read_text()) if row else {}
     except (ValueError,OSError):
@@ -792,7 +794,13 @@ def render(*, experimental_mode=False):
         assumptions,sensitivity=availability_controls(data,owned,events,labels,allow_sensitivity=sequential)
         from fpl_model.ui.forecast_controls import standard_forecast_settings,render_experimental_forecast_controls
         settings=(render_experimental_forecast_controls(data,events,labels,paths,LOCAL_ROOT)
-                  if experimental_mode else standard_forecast_settings())
+                  if experimental_mode else standard_forecast_settings(None if guest else LOCAL_ROOT))
+        market=None
+        if settings['blend_odds']:
+            from fpl_model.market_blend import latest_market
+            market=latest_market(LOCAL_ROOT/'data/raw',data,events[0],now)
+            st.caption(f"Odds for {len(market['goals'])} kampe i GW{events[0]}, hentet {friendly_time(market['available_at'])}." if market else
+                       f'Der er ingen friske odds til GW{events[0]}. Autopiloten henter dem de sidste 36 timer før deadline. Indtil da regnes uden odds.')
         model=settings['model']
         experimental=settings['experimental']
         set_pieces=settings['set_pieces']
@@ -830,7 +838,7 @@ def render(*, experimental_mode=False):
                      'Chips placeres manuelt. Bænkvægt i kandidatsøgningen: 0,1; Bench Boost værdisætter hele truppen.')
     request=(str(chosen),str(history),data.get('manifest_sha256'),
              json.dumps(data.get('input_sources'),sort_keys=True),tuple(events),model,
-             str(odds_path),str(set_piece_config),str(set_piece_path),str(bonus_config),
+             str(odds_path),str(market and market['snapshot']),str(set_piece_config),str(set_piece_path),str(bonus_config),
              str(season_prior_config),str(assist_config),draws,int(seed),availability_policy,
              json.dumps([assumptions,sensitivity,roles],sort_keys=True))
     signature=(request,json.dumps(profile,sort_keys=True),mode,maximum,total,hits,tuple(sorted(locked)),tuple(sorted(excluded)),json.dumps(chip_plan,sort_keys=True))
@@ -859,7 +867,7 @@ def render(*, experimental_mode=False):
                 role_assumptions=[dict(r,observed_at=origin) for r in roles],
                 set_piece_config=set_piece_config,set_piece_source=set_piece_source,
                 bonus_config=bonus_config,season_prior_config=season_prior_config,
-                assist_config=assist_config)
+                assist_config=assist_config,market=market)
             st.session_state[state_prefix+'forecast_bundle']=bundle
         return bundle,origin,odds,set_piece_source
 
@@ -995,7 +1003,7 @@ def render(*, experimental_mode=False):
                         alternative=forecast_bundle(data,events,BaselineConfig(),origin_at=origin,
                             cache_root=forecast_root,draws=draws,seed=int(seed),odds=odds,
                             progress=status.info,availability=scenario_records(assumptions,sensitivity,events,origin,'b'),availability_policy=availability_policy,odds_scope=odds_scope,evolution=evolution,
-                    role_assumptions=[dict(r,observed_at=origin) for r in roles],set_piece_config=set_piece_config,set_piece_source=set_piece_source,bonus_config=bonus_config,season_prior_config=season_prior_config,assist_config=assist_config)
+                    role_assumptions=[dict(r,observed_at=origin) for r in roles],set_piece_config=set_piece_config,set_piece_source=set_piece_source,bonus_config=bonus_config,season_prior_config=season_prior_config,assist_config=assist_config,market=market)
                         report['sensitivity']=compare_sensitivity(report,alternative,progress=status.info,
                             label=f"A: tilgængelig fra GW{sensitivity['return_a']} · B: fra GW{sensitivity['return_b']} · {sensitivity['name']}")
                 else:

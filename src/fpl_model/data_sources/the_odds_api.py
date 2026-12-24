@@ -11,6 +11,7 @@ import http.client
 import json
 import logging
 import re
+import shlex
 import requests
 from fpl_model.io import SnapshotWriter
 
@@ -38,6 +39,22 @@ def _quiet_transport():
     finally:
         logging.disable(previous)
         http.client.HTTPConnection.debuglevel=debug
+
+
+def local_key(path):
+    """ODDS_API_KEY from a local .env, read as text and never as shell code."""
+    keys=[]
+    try:
+        for line in path.read_text().splitlines():
+            line=line.strip()
+            if line.startswith('export '):line=line[7:]
+            if line.partition('=')[0].strip()=='ODDS_API_KEY':
+                values=shlex.split(line.partition('=')[2],comments=True)
+                if len(values)!=1:raise ValueError()
+                keys.extend(values)
+    except (OSError,ValueError):raise ValueError('Cannot read an unambiguous local ODDS_API_KEY') from None
+    if len(keys)!=1:raise ValueError('Cannot read an unambiguous local ODDS_API_KEY')
+    return keys[0]
 
 
 def fetch_odds(writer: SnapshotWriter, *, api_key: str, session=None,

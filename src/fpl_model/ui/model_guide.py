@@ -15,6 +15,7 @@ _VARIANTS = {
     'component_minutes_v2': 'Minutmodel v2 (første udgave)',
     'component_minutes_v2_1': 'Minutmodel v2.1',
     'component_v3': 'Model v3',
+    'component_v3_odds': 'Model v3 med odds',
 }
 
 

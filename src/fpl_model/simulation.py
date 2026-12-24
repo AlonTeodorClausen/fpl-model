@@ -42,7 +42,7 @@ class Simulation:
         return rows
 
 
-def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False, defensive_odds=None, availability_overrides=None, odds_scope='defence', evolution=None, role_overrides=None, set_piece_config=None, set_piece_source=None, bonus_config=None, season_prior_config=None, assist_config=None):
+def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False, defensive_odds=None, availability_overrides=None, odds_scope='defence', evolution=None, role_overrides=None, set_piece_config=None, set_piece_source=None, bonus_config=None, season_prior_config=None, assist_config=None, market=None):
     if not 100 <= draws <= 100000: raise ValueError('Use 100–100000 scenarios')
     from fpl_model.attacking_odds import team_attack_rates, variant_version
     variant_version(odds_scope)
@@ -111,6 +111,12 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
         # Rounds between the forecast's own deadline and this one; a replay names its origin.
         origin = data.get('event') or min(e['id'] for e in data['events'] if utc(e['deadline_time'])>=cutoff)
         ahead = event-origin
+        if market is not None:
+            from fpl_model.market_blend import blended_means, carried
+            if market['event']!=origin: raise ValueError('Odds must belong to the first forecast round')
+            moved = carried(strength,market,data['fixtures'])
+    elif market is not None:
+        raise ValueError('The odds blend builds on model v3 only')
     rows_by_player = {}
     for r in histories: rows_by_player.setdefault(r['player_id'],[]).append(r)
     if evolution:
@@ -174,6 +180,8 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
             lambdas, context = fixture_goal_means(f,past,config,with_context=True); player_factors = None
         else:
             lambdas, player_factors, context = fixture_means(strength,f)
+            if market is not None:
+                lambdas, player_factors, context, blend = blended_means(strength,moved,f,market)
         # Same opponent goal times for every teammate. This models clean-sheet correlation.
         goal_times = {}
         for team, lam in zip((f['team_h'],f['team_a']),lambdas):
@@ -244,6 +252,8 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
                 opponent_goal_mean=lambdas[1-own_team_idx],
                 league_goal_base=(config.home_goals+config.away_goals)/2,
                 attack_scale=config.attack_scale,attack_factor=attack_factor))
+            if market is not None:
+                e['fixtures'][-1]['odds_blend']=blend
             if odds_scope=='attack_and_defence':
                 e['fixtures'][-1]['attack_odds']=attack_rates.get(p['id'],dict(status='baseline_fallback',
                     reason='no_eligible_odds' if f['id'] not in overrides else 'no_positive_team_attack_exposure'))

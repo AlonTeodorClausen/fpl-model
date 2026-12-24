@@ -9,10 +9,15 @@ from fpl_model.saved_reports import ADVICE_MODEL, GAIN_KEPT, saved_reports
 from fpl_model.ui.guest_state import guest_mode
 from fpl_model.ui.presentation import da
 
-# The final test on 2025/26, run once (notes/model_v3.md).
+# The final tests on 2025/26 (notes/model_v3.md, notes/odds_blend.md); v3 as the app uses it, without patience.
 FORECAST_ERROR = (('Model v3', .993), ('Simpelt gennemsnit', 1.101), ('Tidligere model', 1.142))
-SEASON_POINTS = (('Model v3', 1847), ('Simpelt gennemsnit', 1819), ('Ingen transfers', 1586))
+SEASON_POINTS = (('v3 med odds', 1867), ('Model v3', 1854), ('Simpelt gennemsnit', 1819), ('Ingen transfers', 1586))
 
+ODDS = (
+    ('Kampene: bedre', 'Odds gjorde gættet på, hvor mange mål holdene scorer, mere præcist. Også for de tre næste runder.'),
+    ('Faste spillere: lidt bedre', 'Prognosen var bedre i 27 af 35 runder. Fejlen blev 0,7 % mindre. Forskellen er sikker, men lille.'),
+    ('Dit holds point: ved vi ikke', '13 point mere på en hel sæson. Så lidt kan være held.'),
+)
 LIMITS = (
     ('Den kender ikke startopstillingen', 'Den gætter ud fra de seneste kampe og FPL’s skadesmeldinger. Tjek altid nyheder tæt på deadline.'),
     ('En enkelt runde er mest held', 'En god transfer er ofte kun et par point værd. Udfaldet af en runde svinger meget mere.'),
@@ -21,13 +26,14 @@ LIMITS = (
 )
 AUTOMATIC = (
     ('Hver dag kl. 9 og 16', 'Autopiloten ser efter, om der er noget at gøre. Mac’en skal være vågen og Claude-appen åben.'),
-    ('De sidste 36 timer før deadline', 'Den henter nye tal, beregner rådet igen og sender besked.'),
+    ('De sidste 36 timer før deadline', 'Den henter nye tal og odds, beregner rådet igen og sender besked.'),
     ('Når runden er slut', 'Den sammenligner prognosen med virkeligheden og opdaterer siden Udvikling.'),
     ('Det gør du selv', 'Transfers, anfører og chips. FPL Lab logger aldrig ind på dit FPL-hold.'),
 )
 WORDS = (
     ('Forventede point', 'Gennemsnittet over 3.000 simulerede runder. Et tal på 5 betyder ikke, at spilleren får 5.'),
     ('xG og xA', 'Hvor mange mål og assists en spillers chancer normalt giver. Mere stabilt end de mål, der faktisk faldt.'),
+    ('Odds', 'Bookmakernes priser på en kamp. De kan regnes om til, hvor mange mål hvert hold ventes at score.'),
     ('Bench Boost', 'Chip: alle 15 spillere tæller i én runde.'),
     ('Free Hit', 'Chip: et helt nyt hold i én runde. Bagefter får du dit eget tilbage.'),
     ('Triple Captain', 'Chip: anføreren tæller tre gange i stedet for to.'),
@@ -102,7 +108,12 @@ def show_overview(root):
     with right, st.container(border=True, key='doc_points'):
         st.subheader('Transferrådene er måske bedre', anchor=False)
         st.html(meter_html(SEASON_POINTS, lambda v: f'{v:,.0f}'.replace(',', '.'), 'Point over GW5–38, snit af 20 hold. Højere er bedre.'))
-        st.markdown('**Ikke sikkert.** 28 point mere end at vælge efter simpel form kan være held.')
+        st.markdown('**Ikke sikkert.** v3 fik 35 point mere end at vælge efter simpel form. Det kan være held.')
+
+    st.header('Hjælper odds?', anchor=False)
+    st.markdown('På Mit hold kan du slå **Regn med bookmakernes odds** til. Så er holdenes forventede mål halvt modellens og halvt bookmakernes. '
+                'Spilletiden ændres ikke. Reglerne for testen blev skrevet ned, før den blev kørt på 2025/26.')
+    st.html(pairs_html(ODDS))
 
     st.header('Det kan den ikke', anchor=False)
     st.html(pairs_html(LIMITS))

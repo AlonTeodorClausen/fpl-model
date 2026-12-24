@@ -7,7 +7,7 @@ import streamlit as st
 
 from fpl_model.chips import LABELS
 from fpl_model.my_team import load_profile
-from fpl_model.saved_reports import ADVICE_MODEL, model_label
+from fpl_model.saved_reports import ADVICE_MODEL, ODDS_MODEL, model_label
 from fpl_model.season_progress import duel, latest_history, model_record, past_seasons, scored_reviews, season_rows
 from fpl_model.ui.charts import COMMA, GREEN, GREY, INK, MUTED, rounds_axis, show, tips
 from fpl_model.ui.presentation import da
@@ -111,14 +111,14 @@ def error_chart(record):
             .encode(tooltip=tips(('name', 'Prognose'), ('shown', 'Fejl pr. spiller'), ('made_by', 'Beregnet af'))))
 
 
-def duel_html(rows):
+def duel_html(rows, new='Model v3', old='Den gamle'):
     cells = ''
     for r in rows:
         if r['new'] is None:
             state, detail, css = 'Ikke afgjort', 'Venter på resultater', ''
         else:
             won = r['new'] < r['old']
-            state, css = ('Model v3 bedst', ' is-won') if won else ('Den gamle bedst' if r['new'] > r['old'] else 'Lige', '')
+            state, css = (f'{new} bedst', ' is-won') if won else (f'{old} bedst' if r['new'] > r['old'] else 'Lige', '')
             detail = f"Fejl {da(r['new'], 3)} mod {da(r['old'], 3)}"
         cells += f'<li class="duel{css}"><span>GW{r["event"]}</span><strong>{state}</strong><small>{detail}</small></li>'
     return f'<ol class="duel-row">{cells}</ol>'
@@ -181,6 +181,13 @@ def show_model(best):
                + (f"v3 er foran i {sum(r['new'] < r['old'] for r in done)} af {len(done)} runder. " if done else '')
                + f"Dommen falder efter GW{rows[-1]['event']}.")
     st.html(duel_html(rows))
+    if any(model == ODDS_MODEL for _, model in best):
+        rows = duel(best, model=ODDS_MODEL, against=ADVICE_MODEL)
+        done = [r for r in rows if r['new'] is not None]
+        st.subheader('Hjælper oddsene?', anchor=False)
+        st.caption('Samme model med og uden bookmakernes odds. '
+                   + (f"Med odds er foran i {sum(r['new'] < r['old'] for r in done)} af {len(done)} runder." if done else ''))
+        st.html(duel_html(rows, 'Med odds', 'Uden odds'))
 
 
 def table(rows):

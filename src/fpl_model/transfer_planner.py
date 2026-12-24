@@ -73,7 +73,7 @@ def load_cached_bundle(cache_root, cache_key):
 
 
 def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, seed=42,
-                    odds=None, progress=None, availability=None, availability_policy='hold_current', odds_scope='defence', evolution=None, role_assumptions=None, set_piece_config=None, set_piece_source=None, bonus_config=None, season_prior_config=None, assist_config=None):
+                    odds=None, progress=None, availability=None, availability_policy='hold_current', odds_scope='defence', evolution=None, role_assumptions=None, set_piece_config=None, set_piece_source=None, bonus_config=None, season_prior_config=None, assist_config=None, market=None):
     """Compute each GW once per immutable inputs/config/origin, never per proposal.
 
     Forecast scenarios choose teams; independent evaluation scenarios are shared
@@ -81,6 +81,9 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
     """
     from fpl_model.attacking_odds import variant_version
     variant_version(odds_scope)
+    if market is not None:
+        from fpl_model.model_evolution import model_v3
+        if evolution!=model_v3() or odds is not None:raise ValueError('The odds blend builds on model v3 only')
     if assist_config is not None and any(x is not None for x in (evolution,set_piece_config,bonus_config,season_prior_config)):
         raise ValueError('Assist correction is an isolated experiment')
     if season_prior_config is not None and any(x is not None for x in (evolution,set_piece_config,bonus_config)):
@@ -119,10 +122,10 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
         raise ValueError('Transferregler i snapshot er ændret; kræver eksplicit understøttelse.')
     code_root = Path(__file__).parent
     files = ['transfer_planner.py','models/baseline.py','simulation.py','scoring.py',
-             'history_coverage.py','attacking_odds.py','diagnostics.py','defensive_odds.py','odds_api_markets.py','availability.py','model_evolution.py','role_minutes.py','set_piece_roles.py','conditional_bonus.py','season_priors.py','assist_correction.py','minutes_v2.py','minutes_v3.py','minutes_v3.json','team_strength.py']
+             'history_coverage.py','attacking_odds.py','diagnostics.py','defensive_odds.py','odds_api_markets.py','availability.py','model_evolution.py','role_minutes.py','set_piece_roles.py','conditional_bonus.py','season_priors.py','assist_correction.py','minutes_v2.py','minutes_v3.py','minutes_v3.json','team_strength.py','market_blend.py']
     code = {name: hashlib.sha256((code_root/name).read_bytes()).hexdigest() for name in files}
     key = hashlib.sha256(_json(dict(data=data, events=events, config=asdict(config), origin=origin.isoformat(),
-                                   draws=draws, seed=seed, odds=odds, code=code, availability=availability,
+                                   draws=draws, seed=seed, odds=odds, market=market, code=code, availability=availability,
                                    availability_policy=availability_policy,odds_scope=odds_scope,evolution=asdict(evolution) if evolution else None,role_assumptions=role_assumptions,
                                    set_piece_config=asdict(set_piece_config) if set_piece_config else None,set_piece_source=set_piece_source,
                                    bonus_config=asdict(bonus_config) if bonus_config else None,
@@ -155,6 +158,12 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
         metadata['limitations']=['Independent minutes: no coherent team XI. Injury/return assumptions are not calibrated.',
             'Bonus still marginal. Own goals omitted.' if evolution.shared_goals else
             'Only playing time changes; per-minute event rates and scoring unchanged. Incomplete history retains baseline.']
+    if market is not None:
+        from fpl_model.market_blend import VERSION as market_version
+        if market['event']!=events[0]:raise ValueError('Odds must belong to the first forecast round')
+        metadata['model_version']=market_version
+        metadata['market']=dict(market,goals={str(k):list(v) for k,v in market['goals'].items()},missing={str(k):v for k,v in market['missing'].items()})
+        metadata['limitations'].append('Odds er halvdelen af holdenes forventede mål i første runde. Senere runder bruger den styrke, oddsene pegede på. Spilletid er uændret.')
     if set_piece_config is not None:
         metadata.update(model_version=set_piece_version,set_piece_config=asdict(set_piece_config),set_piece_source=set_piece_source['source'])
     if bonus_config is not None:
@@ -191,8 +200,8 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
         eval_seed = int(np.random.SeedSequence([seed,event,1]).generate_state(1)[0])
         factors={r['player_id']:r['factor'] for r in resolved if r['event']==event}
         roles={r['player_id']:r for r in role_assumptions if r['event']==event}
-        forecast = simulate(d,event,config,draws=draws,seed=event_seed,defensive_odds=coverage,availability_overrides=factors,odds_scope=odds_scope,evolution=evolution,role_overrides=roles,set_piece_config=set_piece_config,set_piece_source=set_piece_source,bonus_config=bonus_config,season_prior_config=season_prior_config,assist_config=assist_config)
-        evaluation = simulate(d,event,config,draws=draws,seed=eval_seed,defensive_odds=coverage,availability_overrides=factors,odds_scope=odds_scope,evolution=evolution,role_overrides=roles,set_piece_config=set_piece_config,set_piece_source=set_piece_source,bonus_config=bonus_config,season_prior_config=season_prior_config,assist_config=assist_config)
+        forecast = simulate(d,event,config,draws=draws,seed=event_seed,defensive_odds=coverage,availability_overrides=factors,odds_scope=odds_scope,evolution=evolution,role_overrides=roles,set_piece_config=set_piece_config,set_piece_source=set_piece_source,bonus_config=bonus_config,season_prior_config=season_prior_config,assist_config=assist_config,market=market)
+        evaluation = simulate(d,event,config,draws=draws,seed=eval_seed,defensive_odds=coverage,availability_overrides=factors,odds_scope=odds_scope,evolution=evolution,role_overrides=roles,set_piece_config=set_piece_config,set_piece_source=set_piece_source,bonus_config=bonus_config,season_prior_config=season_prior_config,assist_config=assist_config,market=market)
         if bonus_config is not None:
             bundle['bonus_models'][event]=forecast.bonus_model
             metadata['bonus_training'][str(event)]={k:forecast.bonus_model[k] for k in
