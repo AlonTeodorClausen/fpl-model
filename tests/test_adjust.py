@@ -83,6 +83,14 @@ def test_the_advice_is_saved_like_the_autopilots(page, monkeypatch):
         adjust.advise(root)
 
 
+def test_a_team_from_an_earlier_round_must_be_fetched_first(page):
+    app, path = page
+    save_profile(dict(profile(), import_provenance=dict(entry_id=1, event=3)), path)
+    app.run(timeout=30)
+    assert not app.exception and any('Holdet er fra GW3' in m.value for m in app.markdown)
+    assert not any(w.label == 'Solgt' for w in app.selectbox) and pick(app, 'Beregn nyt råd')
+
+
 def test_a_missing_team_is_fetched_with_its_id(monkeypatch, tmp_path):
     setup(monkeypatch, tmp_path)
     asked = []

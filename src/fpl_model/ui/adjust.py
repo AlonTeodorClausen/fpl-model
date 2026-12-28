@@ -213,13 +213,15 @@ def render():
     else:
         st.html(team_html(profile, data['players'], coming[0]))
         known, latest = (profile.get('import_provenance') or {}).get('event'), coming[0]-1
-        if known is not None and known < latest:
-            st.info(f'Holdet er fra GW{known}. Det bliver opdateret, når du beregner et nyt råd.')
-        with st.expander('Hent holdet fra FPL igen'):
+        old = known is not None and known < latest
+        with st.expander('Hent holdet fra FPL igen', expanded=old):
             team_from_fpl(root, data, entry_id, first=False)
         st.subheader('Har du lavet en transfer i FPL?', anchor=False)
-        st.markdown('FPL viser først dine transfers efter deadline. Skriv dem ind her, så rådet passer til dit rigtige hold.')
-        transfer(root, data, profile, coming[0])
+        if old:  # a transfer written into last round's team would be thrown away with it
+            st.markdown(f'Holdet er fra GW{known}. Hent det igen, før du skriver en transfer ind.')
+        else:
+            st.markdown('FPL viser først dine transfers efter deadline. Skriv dem ind her, så rådet passer til dit rigtige hold.')
+            transfer(root, data, profile, coming[0])
         st.subheader('Få et nyt råd', anchor=False)
         st.markdown(f"Nye tal bliver hentet først. De seneste er fra {friendly_time(data['as_of_at'])}. Det nye råd erstatter det på Mit hold, "
                     'og autopiloten regner videre uden dine ønsker ved næste kørsel.')
