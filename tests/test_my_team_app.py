@@ -539,6 +539,16 @@ def test_future_doubt_scenario_is_visible_and_saved(monkeypatch,tmp_path):
     next(w for w in app.selectbox if w.label=='Tilgængelighed i senere GWs').set_value('hold_current').run()
     next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run(timeout=60)
     assert app.session_state['transfer_result']['forecast']['model_version']=='component_v4'
+    # Model v5 has learned what a doubt means later on, so it is not offered the rule.
+    open_tool(app,'analyse')
+    next(w for w in app.radio if w.label=='Analysevisning').set_value('Transferlaboratorium').run(timeout=30)
+    next(w for w in app.selectbox if w.label=='Prognosemodel').set_value('Model v5 · på prøve').run()
+    next(w for w in app.selectbox if w.label=='Horisont (GWs)').set_value(2).run()
+    assert not any(w.label=='Tilgængelighed i senere GWs' for w in app.selectbox)
+    next(b for b in app.button if b.label=='Sammenlign transferforslag').click().run(timeout=60)
+    learned=app.session_state['lab_transfer_result']['forecast']
+    assert learned['model_version']=='component_v5' and learned['availability_policy']=='learned_from_status'
+    assert learned['derived_availability_assumptions']==[]
 
 
 def test_normal_selection_ignores_stale_session_and_follows_new_local_capture(monkeypatch,tmp_path):

@@ -10,6 +10,7 @@ RETURN = re.compile(r'(?:Expected back|Suspended until) (\d{1,2}) ([A-Z][a-z]{2}
 MONTHS = ('Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec')
 # In 75 injuries this season 29 % played the first match after FPL's date and 57 % the third (notes/long_plan.md).
 FIRST_MATCH_BACK = .5
+LEARNED = 'learned_from_status'  # model v5: no rule, the chances already know the status
 
 
 def return_date(player, today):
@@ -48,12 +49,12 @@ def resolve_horizon_availability(players, events, records, origin, policy='hold_
     GW is unchanged and manual player/GW assumptions always take precedence.
     `return_dates` is for long plans: it also uses the dates FPL itself has published.
     """
-    if policy not in ('hold_current','short_doubt_next_gw','return_dates'):
+    if policy not in ('hold_current','short_doubt_next_gw','return_dates',LEARNED):
         raise ValueError('Ukendt politik for fremtidig tilgængelighed.')
     manual=validate_assumptions(records,{p['id'] for p in players},events,origin)
     occupied={(r['player_id'],r['event']) for r in manual}
     derived=[]
-    if policy!='hold_current':
+    if policy in ('short_doubt_next_gw','return_dates'):
         for p in players:
             if p.get('status')!='d' or p.get('chance_of_playing_next_round')!=75:
                 continue

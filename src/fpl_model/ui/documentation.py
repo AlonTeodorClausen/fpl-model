@@ -9,15 +9,21 @@ from fpl_model.saved_reports import ADVICE_MODEL, GAIN_KEPT, PREVIOUS_MODEL, sav
 from fpl_model.ui.guest_state import guest_mode
 from fpl_model.ui.presentation import da
 
-# The final tests on 2025/26 (notes/model_v4.md); the forecast error is the RMSE for all players.
+# The final tests on 2025/26 (notes/model_v5.md); the forecast error is the RMSE for all players, and everyone knows who is injured.
 OURS = ('Model v4', 'v4 med odds')
-FORECAST_ERROR = (('v4 med odds', 1.937), ('Model v4', 1.941), ('Model v3', 1.952), ('Tidligere model', 2.050), ('Simpelt gennemsnit', 2.092))
-SEASON_POINTS = (('v4 med odds', 1922), ('Model v4', 1914), ('Model v3', 1854), ('Simpelt gennemsnit', 1819), ('Ingen transfers', 1586))
+FORECAST_ERROR = (('v5 på prøve', 1.899), ('v4 med odds', 1.906), ('Model v4', 1.910), ('Model v3', 1.925), ('Tidligere model', 1.962), ('Simpelt gennemsnit', 2.002))
+SEASON_POINTS = (('v4 med odds', 1941), ('Model v4', 1921), ('v5 på prøve', 1905), ('Simpelt gennemsnit', 1819), ('Ingen transfers', 1590))
 
 ODDS = (
     ('Kampene: bedre', 'Odds gjorde gættet på, hvor mange mål holdene scorer, mere præcist. Også for de tre næste runder.'),
     ('Faste spillere: lidt bedre', 'Prognosen var bedre i 26 af 35 runder. Fejlen blev 0,5 % mindre. Forskellen er sikker, men lille.'),
-    ('Dit holds point: ved vi ikke', '8 point mere på en hel sæson. Så lidt kan være held.'),
+    ('Dit holds point: ved vi ikke', '20 point mere på en hel sæson. Så lidt kan være held.'),
+)
+COMEBACKS = (
+    ('Meldt klar igen: v5 er langt tættere på', 'I 2025/26 spillede 72 % af de faste spillere i den første runde, efter FPL meldte dem klar. v4 troede 31 %, v5 77 %.'),
+    ('Alle spillere: v5 rammer lidt bedre', 'Prognosen var bedre end v4’s i alle 35 runder af 2025/26 og i 13 af 13 i denne sæson.'),
+    ('Transferrådene: ikke bedre', '16 point færre end v4 på 2025/26, og stort set det samme over tre sæsoner. Derfor giver v4 stadig rådene. v5 bliver målt på GW18–21.'),
+    ('Er en af dine spillere lige kommet tilbage?', 'Så er v4’s tal nok for lavt. Du kan se v5’s bud i Transferlaboratoriet.'),
 )
 LIMITS = (
     ('Den kender ikke startopstillingen', 'Den gætter ud fra de seneste kampe og FPL’s skadesmeldinger. Tjek altid nyheder tæt på deadline.'),
@@ -111,19 +117,23 @@ def show_overview(root):
     st.html(steps_html(shown))
 
     st.header('Virker det?', anchor=False)
-    st.markdown('Model v4 lærte af de foregående sæsoner. Bagefter blev den prøvet én gang på 2025/26, som den ikke havde set. '
+    st.markdown('Model v4 lærte af de foregående sæsoner. Bagefter blev den prøvet på 2025/26, som den ikke havde set. '
                 'Reglerne for testen var skrevet ned på forhånd.')
     left, right = st.columns(2)
     with left, st.container(border=True, key='doc_error'):
         st.subheader('Prognoserne er bedre', anchor=False)
-        st.html(meter_html(error_saved(), lambda v: f'{da(v)} %', 'Så meget mindre er fejlen end ved et simpelt gennemsnit af spillerens point. Højere er bedre.'))
+        st.html(meter_html(error_saved(), lambda v: f'{da(v)} %', 'Så meget mindre er fejlen end ved et simpelt gennemsnit af spillerens point. Alle kender skaderne. Højere er bedre.'))
         st.markdown('En stor del af pointene er held, som ingen model kan gætte. Derfor er tallene små.')
         st.markdown('**Sikkert, men lille spring fra v3.** v4 ramte bedre end v3 i 30 af 35 runder for faste spillere, '
                     'når hele spredningen af point tælles med. I denne sæson er det 11 af 13.')
     with right, st.container(border=True, key='doc_points'):
         st.subheader('Transferrådene er bedre end simpel form', anchor=False)
         st.html(meter_html(SEASON_POINTS, lambda v: f'{v:,.0f}'.replace(',', '.'), 'Point over GW5–38, snit af 20 hold. Højere er bedre.'))
-        st.markdown('**Mod simpel form: sikkert i testen.** v4 fik 95 point mere. **Mod v3: sandsynligt.** 60 point mere, men det kan være held.')
+        st.markdown('**Mod simpel form: sikkert i testen.** v4 fik 102 point mere. **Mod v3: sandsynligt.** I en tidligere test fik v4 60 point mere, men det kan være held.')
+
+    st.header('Hvad med skader?', anchor=False)
+    st.markdown('v4 undervurderer spillere, der lige er vendt tilbage. Model v5 har lært af fire sæsoners skadesmeldinger fra FPL og er nu på prøve ved siden af v4.')
+    st.html(pairs_html(COMEBACKS))
 
     st.header('Hjælper odds?', anchor=False)
     st.markdown('På Mit hold kan du slå **Regn med bookmakernes odds** til. Så er holdenes forventede mål halvt modellens og halvt bookmakernes. '

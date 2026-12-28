@@ -20,7 +20,7 @@ from fpl_model.forecast_review import (STANDARD_MODEL, event_readiness, read_off
                                        review_forecast)
 from fpl_model.label_contracts import utc
 from fpl_model.models.baseline import BaselineConfig
-from fpl_model.model_evolution import model_v3, model_v4
+from fpl_model.model_evolution import model_v3, model_v4, model_v5
 from fpl_model.my_team import load_profile, save_profile, validate_profile
 from fpl_model.prototype_data import snapshot_paths
 from fpl_model.quick_refresh import (load_current_inputs, refresh_official_data,
@@ -28,7 +28,7 @@ from fpl_model.quick_refresh import (load_current_inputs, refresh_official_data,
 from fpl_model.readiness import assess_deadline_readiness
 from fpl_model.market_blend import latest_market
 from fpl_model.preferences import use_odds
-from fpl_model.saved_reports import (ADVICE_MODEL, GAIN_KEPT, ODDS_MODEL, PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL,
+from fpl_model.saved_reports import (ADVICE_MODEL, CANDIDATE_MODEL, CANDIDATE_ODDS_MODEL, GAIN_KEPT, ODDS_MODEL, PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL,
                                      counting_reports, model_label)
 from fpl_model.sequence_planner import compare_sequences
 from fpl_model.team_import import capture_team, make_draft
@@ -105,8 +105,9 @@ def due(state, now):
 
 
 # The advice first; the earlier models are saved too, as the protocol's references.
-MODELS = ((ADVICE_MODEL, model_v4), (PREVIOUS_MODEL, model_v3), (STANDARD_MODEL, lambda: None))
-WITH_ODDS = ((PREVIOUS_ODDS_MODEL, model_v3), (ODDS_MODEL, model_v4))
+MODELS = ((ADVICE_MODEL, model_v4), (PREVIOUS_MODEL, model_v3), (STANDARD_MODEL, lambda: None),
+          (CANDIDATE_MODEL, model_v5))
+WITH_ODDS = ((CANDIDATE_ODDS_MODEL, model_v5), (PREVIOUS_ODDS_MODEL, model_v3), (ODDS_MODEL, model_v4))
 
 
 def fetch_fresh_odds(root):
@@ -394,12 +395,15 @@ def briefing(state):
             lines.append(f"- Odds dækker {odds['used']} af {odds['matches']} kampe; resten regnes uden")
         elif odds.get('chosen') and not odds['used']:
             lines.append('- Der var ingen friske odds, så rådet er regnet uden')
+        trial = CANDIDATE_ODDS_MODEL if main['model'] == ODDS_MODEL else CANDIDATE_MODEL
         for other in state['forecasts'][1:]:
+            if other['model'] in (CANDIDATE_MODEL, CANDIDATE_ODDS_MODEL) and other['model'] != trial:
+                continue  # one line about the model on trial is enough
             same = other['sell'] == main['sell'] and other['buy'] == main['buy'] and other['captain'] == main['captain']
             view = (('er enig om transfer og anfører' if main.get('chip') else 'er enig') if same else
                     (f"sælger {', '.join(other['sell'])} og køber {', '.join(other['buy'])}" if other['buy'] else 'beholder holdet')
                     + f", anfører {other['captain']}")
-            lines.append(f"- {model_label(other['model'])} (sammenligning) {view}")
+            lines.append(f"- {model_label(other['model'])} ({'på prøve' if other['model'] == trial else 'sammenligning'}) {view}")
         lines.append('')
     team = state['team']
     if team['doubts']:

@@ -59,6 +59,18 @@ def test_week_checklist_counts_last_run_before_deadline_per_model():
     assert states['Efterkontrol af GW10'] == 'done' and states['Hent nye data'] == 'todo'
 
 
+def test_comparison_step_needs_every_model_the_round_compares():
+    from fpl_model.saved_reports import week_checklist
+    def step(event, *models):
+        rows = [dict(path=None, model=m, event=event, deadline_at=None, created_at='2026-12-28T10:00:00Z') for m in models]
+        steps = week_checklist(event=event, deadline_at='2026-12-29T18:00:00Z', last_finished_event=None, data_ready=True, data_at='',
+                               team_ready=True, team_detail='', reports=rows, reviewed=set())
+        return next((s['state'] for s in steps if s['title'] == 'Gem sammenligning'), None)
+    old = 'component_v4', 'component_v3', 'component_baseline_v1'
+    assert step(18, *old) == 'todo' and step(18, *old, 'component_v5') == 'done'
+    assert step(17, *old) == 'done' and step(21, 'component_v4', 'component_v5') == 'done' and step(22, *old) is None
+
+
 def test_checklist_html_marks_states_for_screen_readers():
     from fpl_model.ui.presentation import week_checklist_html
     html = week_checklist_html([dict(title='<Hent>', state='done', detail='i dag'),

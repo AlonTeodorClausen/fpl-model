@@ -49,6 +49,7 @@ For hver spiller og kamp estimeres spilletid (start, indhop eller ingen spilleti
 
 - **Model v4** (`component_v4`) giver rådene på **Mit hold** og i autopiloten. Den har lært spilletid, mål, assists og bonus af fire sæsoner og regner pointfordelingen ud uden lodtrækning. Se [hvad den gør, og hvordan den er testet](notes/model_v4.md).
 - **Model v3** (`component_v3`) og **den tidligere model** (`component_baseline_v1`) gemmes hver runde som sammenligning.
+- **Model v5** (`component_v5`) er på prøve og gemmes også hver runde. Den er v4, hvor spilletiden også er lært af FPL's skadesstatus. Prognoserne er bedre, især for spillere, der vender tilbage, men transferrådene var ikke bedre i testen. Se [resultatet](notes/model_v5.md).
 - **Model v4 med odds** (`component_v4_odds`) er den samme model, hvor bookmakernes odds tæller halvt i holdenes forventede mål. Slå **Regn med bookmakernes odds** til på **Mit hold**. Se [hvad testen viste](notes/odds_blend.md).
 - **Odds til angreb og forsvar** er et ældre forsøg oven på den tidligere model og ligger i Transferlaboratoriet.
 - Alle andre forsøg er pensioneret. Se [status for alle modelforsøg](notes/experiments.md).
@@ -61,7 +62,7 @@ Hvordan prognoser og nye modeller vurderes, er fastlagt på forhånd i [evalueri
 - Spilletid er uafhængig mellem spillere. Modellen kender ikke en sammenhængende startellever.
 - Skadesstatus er FPL's officielle chance for næste runde. Senere runder er scenarier, ikke prognoser for raskmelding.
 - Bank, gratis transfers og salgspriser beregnes fra offentlig historik og kontrolleres mod FPL's tal. Stemmer de ikke, bruges listepriser som markerede estimater.
-- Transferforslagene slog spillernes pointgennemsnit i [testen af v4](notes/model_v4.md), men det er én sæson. Omkring 90 % af den viste gevinst blev til virkelighed, og den enkelte transfer svinger meget.
+- Transferforslagene slog spillernes pointgennemsnit i [testen](notes/model_v5.md), men det er få sæsoner. Omkring 80 % af den viste gevinst blev til virkelighed, og den enkelte transfer svinger meget.
 - Bonus er lært af kampens hændelser, ikke en fuld BPS-beregning.
 - Optimeringen maksimerer forventede point. Den tager ikke højde for rang, ejerskab eller risikovilje.
 

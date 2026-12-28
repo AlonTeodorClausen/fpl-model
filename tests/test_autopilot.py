@@ -30,15 +30,28 @@ def test_due_only_near_deadline_after_deadline_or_while_waiting_for_results():
     assert due(passed, NOW) == 'en deadline er passeret siden sidst'
 
 
-def test_v4_gives_the_advice_and_the_earlier_models_are_always_saved_too():
-    from fpl_model.saved_reports import ADVICE_MODEL, ODDS_MODEL, PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL
+def test_v4_gives_the_advice_and_every_other_model_is_always_saved_too():
+    from fpl_model.saved_reports import (ADVICE_MODEL, CANDIDATE_MODEL, CANDIDATE_ODDS_MODEL, ODDS_MODEL, PREVIOUS_MODEL,
+                                         PREVIOUS_ODDS_MODEL)
     from fpl_model.ui.forecast_controls import standard_forecast_settings
-    (first, settings), (second, previous), (third, reference) = autopilot.MODELS
+    (first, settings), (second, previous), (third, reference), (fourth, candidate) = autopilot.MODELS
     assert first == ADVICE_MODEL == settings().version == 'component_v4'
     assert second == PREVIOUS_MODEL == previous().version == 'component_v3'
     assert third == 'component_baseline_v1' and reference() is None
-    assert {m: s().version for m, s in autopilot.WITH_ODDS} == {ODDS_MODEL: ADVICE_MODEL, PREVIOUS_ODDS_MODEL: PREVIOUS_MODEL}
+    assert fourth == CANDIDATE_MODEL == candidate().version == 'component_v5'
+    assert {m: s().version for m, s in autopilot.WITH_ODDS} == {ODDS_MODEL: ADVICE_MODEL, PREVIOUS_ODDS_MODEL: PREVIOUS_MODEL,
+                                                               CANDIDATE_ODDS_MODEL: CANDIDATE_MODEL}
     assert standard_forecast_settings()['evolution'] == settings()
+
+
+def test_the_model_on_trial_is_one_line_in_the_briefing_and_never_the_advice():
+    base = state()
+    trial = [dict(base['forecasts'][0], model=m) for m in ('component_v5', 'component_v5_odds')]
+    text = autopilot.briefing(dict(base, forecasts=[*base['forecasts'], *trial]))
+    assert 'Model v5 (på prøve) er enig' in text and 'v5 med odds' not in text
+    from fpl_model.saved_reports import advice_row
+    row = dict(model='component_v5', event=17, created_at='2026-12-25T09:10:00Z')
+    assert advice_row([row], 17, '2026-12-26T11:00:00Z', False) is None
 
 
 def test_overlapping_runs_are_refused_and_an_old_lock_is_replaced(tmp_path):
@@ -101,7 +114,7 @@ def test_briefing_leads_with_the_decision_and_warns_about_expiring_chips():
     assert text.startswith('# GW17: Sælg A · køb B')
     assert '+1,2 point' in text and '56 %' in text and '−5 til +7' in text
     assert 'Tidligere model (sammenligning) beholder holdet, anfører C' in text
-    assert 'cirka 90 % af den lovede gevinst' in text
+    assert 'cirka 80 % af den lovede gevinst' in text
     assert 'senest i GW19 (3 runder tilbage)' in text and 'A (Knæ)' in text
     assert 'udløber' not in briefing(state(next_event=10))
 
