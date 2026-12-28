@@ -11,11 +11,14 @@ contributions, so those points are switched off there.
 """
 from collections import defaultdict
 from datetime import timedelta
+import json
+import lzma
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from fpl_model.crowd_signals import FIELDS
 from fpl_model.history_coverage import history_window
 from fpl_model.label_contracts import utc
 from fpl_model.simulation import simulate
@@ -88,6 +91,15 @@ def load_status(root, season):
     return out
 
 
+def load_crowd(root, season):
+    """FPL's transfers, ownership and own forecast shortly before each deadline, from the same saved files as the status."""
+    out = {}
+    for path in sorted((Path(root)/'status/raw').glob(f'{season}_GW*.json.xz')):
+        players = json.loads(lzma.decompress(path.read_bytes()))['elements']
+        out[int(path.name.split('_GW')[1][:2])] = {p['id']: {k: p.get(k) for k in FIELDS} for p in players}
+    return out
+
+
 def from_snapshot(data):
     """The finished rounds of the running season from an official snapshot, in the same shape as `load_season`."""
     done = {e['id'] for e in data['events'] if e.get('finished')}
@@ -141,6 +153,8 @@ def origin_view(data, event):
             raise ValueError('Status er gemt efter deadline.')
         players = [dict(p, **saved.get(p['id'], {})) for p in players]
         known_status = dict(status_at=observed_at)
+        if 'crowd' in data:  # saved in the same file, so at the same time
+            players = [dict(p, **data['crowd'][event].get(p['id'], {})) for p in players]
     return dict(season=data['season'], event=event, as_of_at=deadline.isoformat(), events=data['events'],
                 fixtures=fixtures, histories=histories, players=players, role_prior_players=players,
                 usable=usable, defensive_points=data['has_defence'], **known_status)
@@ -155,7 +169,7 @@ def forecast(view, event, config, *, draws, seed, evolution=None, only_usable=Tr
         raise ValueError('En prognose kan ikke laves for en runde før udgangspunktet.')
     players = [p for p in view['players'] if not only_usable or p['id'] in view['usable']]
     factors = {}
-    if view.get('status_at') and not (evolution and evolution.minutes_method == 'model_v5'):
+    if view.get('status_at') and not (evolution and evolution.minutes_method in ('model_v5', 'model_v6')):
         factors = app_factors(players, event > view['event'])
     return simulate(dict(view, players=players), event, config, draws=draws, seed=seed+event,
                     retrospective=True, evolution=evolution, market=market, availability_overrides=factors)

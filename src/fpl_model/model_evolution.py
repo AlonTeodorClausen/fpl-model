@@ -23,12 +23,15 @@ class EvolutionConfig:
             raise ValueError('Positive recent match window required')
         if any(not math.isfinite(v) or v<=0 for v in (self.half_life_matches,self.role_prior_games,self.transition_prior_games)):
             raise ValueError('Positive finite role assumptions required')
-        if self.minutes_method not in ('recent_role_v1','role_transitions_v2','minutes_v2','minutes_v3','model_v4','model_v5'):raise ValueError('Unknown minutes method')
+        if self.minutes_method not in ('recent_role_v1','role_transitions_v2','minutes_v2','minutes_v3','model_v4','model_v5','model_v6'):raise ValueError('Unknown minutes method')
         if type(self.shared_goals) is not bool:raise ValueError('shared_goals must be boolean')
-        if self.minutes_method in ('minutes_v2','minutes_v3','model_v4','model_v5') and self.shared_goals:raise ValueError('Minutes v2 changes minutes only; shared goals must be off')
+        if self.minutes_method in ('minutes_v2','minutes_v3','model_v4','model_v5','model_v6') and self.shared_goals:raise ValueError('Minutes v2 changes minutes only; shared goals must be off')
 
     @property
     def version(self):
+        if self.minutes_method=='model_v6':
+            from fpl_model.model_v6 import VERSION
+            return VERSION
         if self.minutes_method=='model_v5':
             from fpl_model.model_v5 import VERSION
             return VERSION
@@ -59,6 +62,11 @@ def model_v4():
 def model_v5():
     """v4 with playing time learned from FPL's own status (notes/model_v5.md)."""
     return EvolutionConfig(shared_goals=False, minutes_method='model_v5')
+
+
+def model_v6():
+    """v5 with the crowd's transfers and a corrected spread of points (notes/model_search.md)."""
+    return EvolutionConfig(shared_goals=False, minutes_method='model_v6')
 
 
 def position_priors(players, histories, past, config):

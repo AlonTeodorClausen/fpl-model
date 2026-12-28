@@ -50,3 +50,60 @@ Appen kan hente det samme gratis.
 **De låste modeller** (baseline, v3, v4 og v5, med og uden odds) ændres ikke. De bliver bedømt efter GW20 og GW21 som aftalt i [protokollen](evaluation_protocol.md).
 
 Forbehold: Mange idéer på de samme to sæsoner giver altid nogle falske fund. Derfor skal tallene fra jagten tages med et gran salt, og kun den afgørende test tæller. 2025/26 har før afgjort v3, v4 og v5 og er derfor ikke helt frisk.
+
+## Hvad viste jagten? (28. december 2026)
+
+Alle tal er ændringen i procent på 2023/24 og 2024/25 mod v5, hvor intet andet står. Negativt er bedre. Hver kamp er scoret for sig med den udregnede pointfordeling, uden lodtrækninger.
+
+**Hvor rammer v5 forkert?** Den er i forvejen godt afstemt: chancen for 10 point, 15 point og 0 point passer næsten overalt. Tre ting stak ud: de højeste spådomme lovede for meget (spået 7,2 point, fik 6,4), keepernes store runder var undervurderet (2,1 % mod 3,3 %), og spillere, der næsten aldrig spiller, havde for bred en fordeling.
+
+| Familie | Idé | CRPS alle | 95 % | Med? |
+|---|---|---:|---:|---|
+| 1 | Køb og salg, ejerskab og prisændring i spilletiden | −0,24 | −0,34 til −0,15 | ja |
+| 1 | FPL's egen forventning i spilletiden | −0,06 | −0,12 til −0,00 | ja, sammen med køb og salg: −0,28 |
+| 1 | Straffe-, frisparks- og hjørneskytter i mål og assists | 0 | | nej, pris og mål siger det allerede |
+| 1 | Køb, salg og FPL's forventning i mål og assists | −0,06 | −0,16 til +0,05 | nej |
+| 2 | Dybere, flere eller langsommere træer | højst 0,1 | | nej |
+| 2 | Fem små neurale net ved siden af regression og træer, og spillerne sammenlignet med hinanden om pladserne | −0,37 i alt | −0,50 til −0,25 | ja |
+| 3 | Beslutningstræer på mål, assists, kort og redninger | dårligere | | nej |
+| 3 | Bonus med flere tegn eller med træer | 0,00 | −0,02 til +0,02 | nej |
+| 4 | Neuralt net direkte på pointene | +0,80 | +0,50 til +1,13 | nej |
+| 4 | De 300 mest ens spillerrunder ("naboer") | +0,59 | +0,40 til +0,79 | nej |
+| 4 | Neuralt net oven på modellen | −0,08 | −0,18 til +0,02 | nej |
+| 5 | 45 andre indstillinger af holdstyrken, sidste sæson, truppens pris, tabte spillere | +0,01 | −0,19 til +0,22 | nej, bedre på holdenes mål, ikke på spillernes point |
+| 6 | Skævere fordelinger for mål, assists og redninger | 0 | | nej, mål og assists følger allerede tilfældet |
+| 6 | Spillere, der før har svinget mere end ventet | under 0,05 | | nej, de svinger ikke mere bagefter |
+| 6 | Stram efterjustering af pointfordelingen | −0,13 | −0,22 til −0,05 | ja |
+| 7 | Sammenhæng mellem holdkammerater | | | intet at rette: for hold på 11 ramte 80 %-intervallet 79 % og 95 %-intervallet 96 % |
+
+Familie 4 er målt oven på den nye spilletid. Efterjusteringen er målt oven på den endelige spilletid.
+
+**Kan nogle spillere kaldes "svingende"?** Næsten ikke. Den femtedel, der før havde svinget mest mod forventningen, svingede bagefter præcis som ventet (1,00 gange det ventede). Udsvingene følger af rollen, prisen og modstanderen, og det ved modellen allerede.
+
+**Stopreglen.** De fire modeltyper blandet sammen gav højst 0,03 procentpoint mere end den enkle efterjustering alene. Det er under grænsen på 0,1 %, så jagten stopper her.
+
+**Hvor tæt er vi på loftet?** Hvis modellen var præcis rigtig, og resten var rent held, ville fejlen for faste spillere være 1,386. Den er 1,396. Kun 10 % af udsvingene i point mellem spillere, der er på banen, kan forudsiges med de data, vi har. Kendte man startopstillingerne, ville fejlen falde 12 % ([model_v4.md](model_v4.md)). Det er det eneste store, der er tilbage, og det kræver nye data.
+
+## Model v6: den låste opskrift
+
+v6 er v5 med to ændringer:
+
+1. **Spilletiden i næste runde** bruger også 23 tegn fra FPL's side: køb, salg, ejerskab, FPL's egen forventning, form, prisændring og dødbolde, og hvordan spilleren ligger i forhold til dem, han konkurrerer med. Først gættes alles chance for at starte. Så lærer modellen af, hvor mange der kæmper om pladserne. Regnemåden er en tredjedel regression, en tredjedel beslutningstræer (som v5) og en tredjedel fem små neurale net.
+2. **Pointfordelingen justeres til sidst** i alle runder. Ni enkle former (gennemsnit, bredde, 0, 1, 2, 4–6 point og mindst 8, 12 og 16) flyttes en smule efter spillerens rolle, pris, ejerskab og forventede point. Vægtene er lært på prognoser for sæsoner, som spilletiden ikke havde set, og de holdes meget små (ridge 10.000).
+
+I runderne efter den næste er spilletiden v5's. Der gjorde de nye tegn det ikke sikkert bedre. Har ugen haft under 300.000 køb i alt, bruges v5's spilletid også. Mål, assists, bonus, holdstyrke og odds er v4's.
+
+`scripts/train_model_v6.py` laver filen, `scripts/model_v6_backtest.py` kører testen.
+
+**Forbehold:** De gamle filer er gemt få timer før deadline. Appen regner også 36 og 18 timer før, hvor færre har købt og solgt, og det er ikke målt. Alle mængder er andele, så tallene betyder det samme, men de siger formentlig lidt mindre så tidligt.
+
+**Den færdige kode på udviklingssæsonerne** (`--test development`, 1.000 scenarier; dobbeltrunder tæller som en runde):
+
+| CRPS | v4 | v5 | v6 | v6 mod v5 (95 %) | Bedre i |
+|---|---:|---:|---:|---:|---:|
+| Næste runde, alle | 0,6443 | 0,6341 | 0,6307 | −0,0033 (−0,0044 til −0,0023) | 52 af 70 |
+| Næste runde, faste | 1,4285 | 1,4157 | 1,4121 | −0,0040 (−0,0068 til −0,0014) | 44 af 70 |
+| 1–3 runder frem, alle | 0,7201 | 0,7015 | 0,7008 | −0,0006 (−0,0011 til −0,0002) | 44 af 68 |
+| 1–3 runder frem, faste | 1,5096 | 1,4773 | 1,4757 | −0,0019 (−0,0037 til −0,0000) | 39 af 68 |
+
+Modellen er låst her. Ingen tal må ændres, efter den afgørende test er set.

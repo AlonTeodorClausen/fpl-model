@@ -61,6 +61,7 @@ class Forecast(model_v4.Forecast):
         rest = np.array([self.rest.get((games[team]['id'], team), (14., 14.)) if team in games else (14., 14.) for team in self.table.team])
         status = for_round(status_table(players, histories, utc(data.get('status_at') or data['as_of_at'])), kickoffs)
         record = self.table.assign(rest=rest[:, 0], next_match=rest[:, 1])[list(MINUTES)]
+        self.record, self.status = record, status  # model v6 builds on the same tables
         models = trained()
         for target, signals in ((self.time, status), (self.ready, if_ready(status))):
             x = inputs(record.join(signals), self.rounds)

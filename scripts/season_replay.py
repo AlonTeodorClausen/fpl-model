@@ -14,15 +14,15 @@ sys.path.insert(0, str(ROOT/'src'))
 sys.path.insert(0, str(ROOT/'scripts'))
 
 from fpl_model.backtest.replay import FIRST_EVENT, HORIZON, LAST_EVENT, play, random_squad
-from fpl_model.backtest.seasons import SEASONS, forecast, load_odds, load_season, load_status, model_settings, origin_view
-from fpl_model import model_v4, model_v5
+from fpl_model.backtest.seasons import SEASONS, forecast, load_crowd, load_odds, load_season, load_status, model_settings, origin_view
+from fpl_model import model_v4, model_v5, model_v6
 from fpl_model.market_blend import CARRY, WEIGHT
 from fpl_model.models.baseline import BaselineConfig
-from fpl_model.model_evolution import model_v4 as v4_settings, model_v5 as v5_settings
+from fpl_model.model_evolution import model_v4 as v4_settings, model_v5 as v5_settings, model_v6 as v6_settings
 from season_backtest import MODELS as OLDER
 
-MODELS = dict(OLDER, v4=v4_settings(), v5=v5_settings())
-ODDS = {'v3+odds': 'v3', 'v4+odds': 'v4', 'v5+odds': 'v5'}  # needs scripts/fetch_historical_odds.py
+MODELS = dict(OLDER, v4=v4_settings(), v5=v5_settings(), v6=v6_settings())
+ODDS = {'v3+odds': 'v3', 'v4+odds': 'v4', 'v5+odds': 'v5', 'v6+odds': 'v6'}  # needs scripts/fetch_historical_odds.py
 _season, _setup = {}, {}
 
 
@@ -34,7 +34,7 @@ def season_data(root, season):
 
 def forecast_job(task):
     """Expected points for one deadline and the following rounds, from that deadline's knowledge."""
-    root, season, event, draws, names, trained, trained_v5 = task
+    root, season, event, draws, names, trained, trained_v5, trained_v6 = task
     if trained:
         model_v4.use(str(trained).format(season=season))
     if trained_v5:
@@ -44,6 +44,10 @@ def forecast_job(task):
         data['odds'] = load_odds(root, season)
     if trained_v5 and 'status' not in data:
         data['status'] = load_status(root, season)  # every model then sees FPL's status, as in the app
+    if trained_v6:
+        model_v6.use(str(trained_v6).format(season=season))
+        if 'crowd' not in data:
+            data['crowd'] = load_crowd(root, season)
     models = {name: (MODELS[ODDS[name]], WEIGHT, CARRY) if name in ODDS else MODELS[name] for name in names}
     view = origin_view(data, event)
     targets = range(event, min(event+HORIZON, LAST_EVENT+1))
@@ -109,6 +113,7 @@ def main(argv=None):
     parser.add_argument('--compare', nargs='+', default=['v3', 'form'], help='First strategy against the others')
     parser.add_argument('--trained', help='Model v4 training runs that never saw the season, e.g. folder/{season}.npz')
     parser.add_argument('--trained-v5', help='The same for model v5; also gives every model FPL\'s saved status')
+    parser.add_argument('--trained-v6', help='The same for model v6, which also needs the runs of v4 and v5')
     args = parser.parse_args(argv)
     names = sorted({s.partition(':')[0] for s in args.strategies}-{'form'} | {'v2.1'})  # v2.1 picks the reference line-ups
     seasons = args.seasons
@@ -119,7 +124,7 @@ def main(argv=None):
     with ProcessPoolExecutor(args.workers) as pool:
         source = args.forecasts or folder
         if not args.forecasts:
-            tasks = [(args.history, s, e, args.draws, names, args.trained, args.trained_v5) for s in seasons for e in range(FIRST_EVENT, LAST_EVENT+1)]
+            tasks = [(args.history, s, e, args.draws, names, args.trained, args.trained_v5, args.trained_v6) for s in seasons for e in range(FIRST_EVENT, LAST_EVENT+1)]
             views, forecasts = {s: {} for s in seasons}, {s: {} for s in seasons}
             for season, event, view, out in pool.map(forecast_job, tasks):
                 views[season][event] = {k: view[k] for k in ('players', 'usable', 'event')}

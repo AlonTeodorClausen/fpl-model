@@ -82,8 +82,8 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
     from fpl_model.attacking_odds import variant_version
     variant_version(odds_scope)
     if market is not None:
-        from fpl_model.model_evolution import model_v3, model_v4, model_v5
-        if evolution not in (model_v3(),model_v4(),model_v5()) or odds is not None:raise ValueError('The odds blend builds on model v3, v4 and v5 only')
+        from fpl_model.model_evolution import model_v3, model_v4, model_v5, model_v6
+        if evolution not in (model_v3(),model_v4(),model_v5(),model_v6()) or odds is not None:raise ValueError('The odds blend builds on model v3 to v6 only')
     if assist_config is not None and any(x is not None for x in (evolution,set_piece_config,bonus_config,season_prior_config)):
         raise ValueError('Assist correction is an isolated experiment')
     if season_prior_config is not None and any(x is not None for x in (evolution,set_piece_config,bonus_config)):
@@ -108,7 +108,7 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
         raise ValueError(f'Vælg 1–{MAX_ROUNDS} sammenhængende gameweeks.')
     origin = utc(origin_at)
     from fpl_model.availability import LEARNED, validate_assumptions, resolve_horizon_availability
-    if evolution and evolution.minutes_method=='model_v5':
+    if evolution and evolution.minutes_method in ('model_v5','model_v6'):
         availability_policy=LEARNED  # v5 has learned what the status means for each round, so no rule is laid on top
     availability=validate_assumptions(availability,{p['id'] for p in data['players']},events,origin)
     resolved,derived=resolve_horizon_availability(data['players'],events,availability,origin,availability_policy,data['fixtures'])
@@ -126,7 +126,7 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
     code_root = Path(__file__).parent
     files = ['transfer_planner.py','models/baseline.py','simulation.py','scoring.py',
              'history_coverage.py','attacking_odds.py','diagnostics.py','defensive_odds.py','odds_api_markets.py','availability.py','model_evolution.py','role_minutes.py','set_piece_roles.py','conditional_bonus.py','season_priors.py','assist_correction.py','minutes_v2.py','minutes_v3.py','minutes_v3.json','team_strength.py','market_blend.py',
-             'model_v4.py','model_v4.npz','model_v5.py','model_v5.npz','player_signals.py','status_signals.py','exact_points.py','learners.py']
+             'model_v4.py','model_v4.npz','model_v5.py','model_v5.npz','model_v6.py','model_v6.npz','crowd_signals.py','small_nets.py','player_signals.py','status_signals.py','exact_points.py','learners.py']
     code = {name: hashlib.sha256((code_root/name).read_bytes()).hexdigest() for name in files}
     key = hashlib.sha256(_json(dict(data=data, events=events, config=asdict(config), origin=origin.isoformat(),
                                    draws=draws, seed=seed, odds=odds, market=market, code=code, availability=availability,
@@ -161,7 +161,7 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
         metadata['role_assumptions']=role_assumptions
         metadata['limitations']=['Independent minutes: no coherent team XI. Injury/return assumptions are not calibrated.',
             'Bonus still marginal. Own goals omitted.' if evolution.shared_goals else
-            'Players with an incomplete record use model v3. Goals are not shared between team-mates.' if evolution.minutes_method in ('model_v4','model_v5') else
+            'Players with an incomplete record use model v3. Goals are not shared between team-mates.' if evolution.minutes_method in ('model_v4','model_v5','model_v6') else
             'Only playing time changes; per-minute event rates and scoring unchanged. Incomplete history retains baseline.']
     if market is not None:
         from fpl_model.market_blend import SUFFIX
