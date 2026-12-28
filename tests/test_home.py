@@ -41,7 +41,7 @@ def test_front_page_shows_answer_pitch_and_why_without_controls(saved, monkeypat
     assert [h.value for h in app.subheader] == ['Hvorfor?']
     assert html.count('<div popover id="spiller-5-') == 15
     assert all(html.count(f'popovertarget="{i}"') == 2 for i in re.findall(r'popover id="([^"]+)"', html))
-    assert [b.label for b in app.button] == ['Lang plan: op til 10 runder og Wildcard', 'Ret holdet, eller regn på noget andet']
+    assert [b.label for b in app.button] == ['Lang plan: op til 10 runder og Wildcard', 'Sammenlign spillere', 'Ret holdet, eller regn på noget andet']
     assert not app.number_input and not app.selectbox and not app.dataframe
 
 
@@ -187,3 +187,24 @@ def test_odds_switch_shows_the_other_saved_forecast_and_remembers(saved):
     assert any(c.value.startswith('Uden odds er rådet: ') for c in app.caption)
     app.toggle[0].set_value(False).run(timeout=30)
     assert 'Odds ' not in markup(app) and any(c.value.startswith('Med odds er rådet: ') for c in app.caption)
+
+
+def test_a_saved_download_is_checked_once_and_a_new_one_is_seen(monkeypatch, tmp_path):
+    from fpl_model import prototype_data
+    import fpl_model.ui.my_team as planner
+    checked = []
+    monkeypatch.setattr(prototype_data, 'snapshot_paths', lambda raw: checked.append(1) or sorted((p.parent for p in raw.glob('*/COMPLETE')), reverse=True))
+    monkeypatch.setattr(planner, '_load_local_choice', lambda paths, chosen, season, **k: (None, chosen.name, []))
+
+    def download(name):
+        (tmp_path/'data/raw'/name).mkdir(parents=True)
+        (tmp_path/'data/raw'/name/'manifest.json').write_text('{}')
+
+    download('a')
+    with pytest.raises(ValueError):
+        home.official_data(tmp_path)  # not finished yet
+    (tmp_path/'data/raw/a/COMPLETE').touch()
+    assert [home.official_data(tmp_path) for _ in range(3)] == ['a']*3 and len(checked) == 2
+    download('b')
+    (tmp_path/'data/raw/b/COMPLETE').touch()
+    assert home.official_data(tmp_path) == 'b' and len(checked) == 3

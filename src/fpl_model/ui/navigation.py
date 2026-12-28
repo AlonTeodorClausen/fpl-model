@@ -2,8 +2,8 @@
 import streamlit as st
 
 PAGES = ('Mit hold', 'Udvikling', 'Dokumentation')
-# ?vis=... opens a tool. Justér and langplan are linked from Mit hold; analyse is only for model work.
-TOOLS = ('juster', 'langplan', 'analyse')
+# ?vis=... opens a tool. Justér, langplan and sammenlign are linked from Mit hold; analyse is only for model work.
+TOOLS = ('juster', 'langplan', 'sammenlign', 'analyse')
 
 
 def current_tool():
@@ -19,7 +19,7 @@ def open_tool(name):
 
 
 def close_tool():
-    for key in ('vis', 'player_id', 'gw'):
+    for key in ('vis', 'player_id', 'gw', 'spiller'):
         st.query_params.pop(key, None)
 
 
