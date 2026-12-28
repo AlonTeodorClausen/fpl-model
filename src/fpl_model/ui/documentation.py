@@ -32,8 +32,8 @@ LIMITS = (
     ('Den går kun efter point', 'Pris og ejerskab hjælper med at gætte point. Men den jagter ikke prisstigninger og ser ikke på, hvad andre hold gør.'),
 )
 AUTOMATIC = (
-    ('Et par gange om dagen', 'Autopiloten kører på GitHub og ser efter, om der er noget at gøre. Din Mac behøver ikke være tændt. '
-                              'GitHub starter den tit for sent, så Mit hold siger til, hvis den sidste beregning mangler.'),
+    ('Hver time, når din Mac er vågen', 'Autopiloten kører på GitHub og ser efter, om der er noget at gøre. Intet skal være åbent. '
+                                        'Er Mac’en slukket, starter GitHub den selv, men tit for sent. Mit hold siger til, hvis den sidste beregning mangler.'),
     ('De sidste 36 timer før deadline', 'Den henter nye tal og odds, beregner rådet op til tre gange og skriver til dig. Den gemmer også odds på målscorere, men de tæller ikke med endnu.'),
     ('Når runden er slut', 'Den sammenligner prognosen med virkeligheden og opdaterer siden Udvikling.'),
     ('Det gør du selv', 'Transfers, anfører og chips. FPL Lab logger aldrig ind på dit FPL-hold.'),
