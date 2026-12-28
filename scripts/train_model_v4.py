@@ -3,7 +3,8 @@
 The table comes from the same code as a live forecast, so a training row knows
 only what was known at that deadline. `--output` keeps a test run apart from
 the file the app uses. `--without 2025-26` leaves that season out completely; the
-chance of defensive points then comes from the running season instead.
+chance of defensive points then comes from the running season instead. `--without
+2022-23` is for replaying that season (notes/points_hits.md).
 """
 import argparse
 from concurrent.futures import ProcessPoolExecutor
@@ -143,11 +144,14 @@ def train(data, defence, workers=max(1, (os.cpu_count() or 2)-3)):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--without', choices=('2025-26',))
+    parser.add_argument('--without', choices=('2022-23', '2025-26'))
     args = parser.parse_args(argv)
     seasons = [s for s in SEASONS if s != args.without]
     data = tables(seasons)
-    if args.without:
+    if args.without == '2022-23':  # no points for defensive contributions then, and no earlier season to know
+        defence, defended = data[data.season == '2025-26'], '2025-26'
+        output = ROOT/'artifacts/model_v4/without_2022-23.npz'
+    elif args.without:
         now = running_season()
         rounds = [e['id'] for e in now['events'] if e['id'] >= 4]
         defence = pd.concat([deadline_table(now, e, totals(args.without)) for e in rounds], ignore_index=True)
@@ -157,8 +161,9 @@ def main(argv=None):
         defence, output, defended = data[data.season == '2025-26'], model_v4.FILE, '2025-26'
     models, constants = train(data, defence)
     source = json.loads((ROOT/'data/historical/manifest.json').read_text())['commit']
-    model_v4.save(output, models, constants, totals(seasons[-1]),
-                  dict(trained_on=seasons, defensive_points_from=defended, rows=len(data), source_commit=source, previous_season=seasons[-1]))
+    before = None if args.without == '2022-23' else seasons[-1]
+    model_v4.save(output, models, constants, totals(before) if before else {},
+                  dict(trained_on=seasons, defensive_points_from=defended, rows=len(data), source_commit=source, previous_season=before))
     print(len(data), 'rækker', constants)
 
 
