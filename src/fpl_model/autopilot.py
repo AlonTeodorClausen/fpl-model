@@ -39,8 +39,11 @@ SEASON = '2026-2027'
 HORIZON, DRAWS, SEED, MAX_PER_GW, MAX_TOTAL = 4, 3000, 42, 2, 4
 # Per plan. Nobody waits for this run, and a slower machine must find the same plans.
 SEARCH_SECONDS = 300
-FORECAST_WINDOW = timedelta(hours=36)  # save forecasts this close to a deadline
-REFRESH_AFTER = timedelta(hours=3)     # a newer saved run than this is recent enough
+# One run at the first start after each of these times before a deadline. Starts may come
+# late or often (notes/cloud_autopilot.md), and each run costs about 22 odds credits.
+MARKS = tuple(timedelta(hours=h) for h in (36, 18, 5))
+FORECAST_WINDOW = MARKS[0]
+RETRY_AFTER = timedelta(hours=2)       # when a run near a deadline could not give advice
 CHECK_RESULTS_EVERY = timedelta(hours=20)
 
 
@@ -89,8 +92,11 @@ def due(state, now):
     upcoming = [utc(d) for d in state['deadlines'].values() if utc(d) > now]
     if not upcoming:
         return 'ingen kendt kommende deadline'
-    if min(upcoming)-now <= FORECAST_WINDOW and now-last >= REFRESH_AFTER:
+    deadline = min(upcoming)
+    if any(last < deadline-mark <= now for mark in MARKS):
         return 'deadline nærmer sig'
+    if deadline-now <= FORECAST_WINDOW and state.get('status') == 'problem' and now-last >= RETRY_AFTER:
+        return 'sidste forsøg gav intet råd'
     if any(last < utc(d) <= now for d in state['deadlines'].values()):
         return 'en deadline er passeret siden sidst'
     if state.get('awaiting_results') and now-last >= CHECK_RESULTS_EVERY:
@@ -179,6 +185,17 @@ def current_team(root, data, entry_id, now):
     return draft, 'beregnet fra offentlig historik'
 
 
+def count_played(data):
+    """Let matches that are over count, although FPL has not confirmed their bonus points yet.
+
+    In a busy week that can take until the next deadline. Only the forecast uses this;
+    a review still waits for the final numbers. Returns how many matches it was.
+    """
+    waiting = {f['id'] for f in data['fixtures'] if f.get('finished_provisional') and not f.get('finished')}
+    data['fixtures'] = [dict(f, finished=True) if f['id'] in waiting else f for f in data['fixtures']]
+    return len(waiting)
+
+
 def unreviewed(root):
     """The runs that count, per GW and model, and have no scored review yet."""
     scored = {}
@@ -263,7 +280,7 @@ def run(root, *, entry_id, now=None, force=False, log=print, request_interval=.5
             reviews.append(review_summary(result, row['event'], row['model']))
             log(f'Efterkontrolleret GW{row["event"]} · {model_label(row["model"])}')
 
-        checked = _now()
+        checked, unconfirmed = _now(), count_played(data)
         readiness = assess_deadline_readiness(data, checked)
         deadlines = {e['id']: e['deadline_time'] for e in data['events']}
         upcoming = sorted(i for i, d in deadlines.items() if utc(d) > checked)
@@ -318,6 +335,7 @@ def run(root, *, entry_id, now=None, force=False, log=print, request_interval=.5
                      # Forecasts whose round is not final yet still need a later start.
                      awaiting_results=any(utc(d) <= checked and not next(e for e in data['events'] if e['id'] == i).get('data_checked')
                                           for i, d in deadlines.items()),
+                     unconfirmed_matches=unconfirmed,
                      team=dict(source=team_source, bank=profile['bank'], free_transfers=profile['free_transfers'],
                                transfers_made=profile['transfers_made'], doubts=doubts,
                                chips=_remaining_chips(profile, upcoming[0] if upcoming else 38)),
@@ -369,6 +387,8 @@ def briefing(state):
                   f"- Bænk: {', '.join(main['bench'])}"]
         if not main.get('searched', True):
             lines.append('- Søgningen nåede ikke alle planer, så der kan findes en bedre. Tjek på siden Justér')
+        if state.get('unconfirmed_matches'):
+            lines.append('- FPL har ikke bekræftet bonuspoint fra sidste runde endnu, så de tal er foreløbige')
         odds = state.get('odds') or {}
         if main['model'] == ODDS_MODEL and odds['used'] < odds['matches']:
             lines.append(f"- Odds dækker {odds['used']} af {odds['matches']} kampe; resten regnes uden")

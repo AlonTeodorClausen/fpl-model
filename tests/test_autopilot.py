@@ -16,8 +16,14 @@ def test_due_only_near_deadline_after_deadline_or_while_waiting_for_results():
         deadlines={'17': iso(hours=deadline)}, finished_at=iso(hours=-last), awaiting_results=waiting)
     assert due({}, NOW) == 'første kørsel'
     assert due(state(72, 5), NOW) is None
-    assert due(state(30, 5), NOW) == 'deadline nærmer sig'
-    assert due(state(30, 1), NOW) is None
+    assert due(state(30, 7), NOW) == 'deadline nærmer sig'      # the 36-hour mark passed 6 hours ago
+    assert due(state(30, 5), NOW) is None                       # and has had its run
+    assert due(state(17, 5), NOW) == due(state(4, 5), NOW) == 'deadline nærmer sig'
+    assert due(state(10, 5), NOW) is None and due(state(2, 1), NOW) is None
+    starts = [h for h in range(40, 0, -1) if due(state(h, 0), NOW+timedelta(minutes=1)) is None]
+    assert len(starts) == 40                                    # hourly starts never repeat a run
+    assert due(dict(state(30, 3), status='problem'), NOW) == 'sidste forsøg gav intet råd'
+    assert due(dict(state(30, 1), status='problem'), NOW) is None
     assert due(state(72, 21, True), NOW) == 'afventer resultater'
     assert due(state(72, 5, True), NOW) is None
     passed = dict(state(72, 5), deadlines={'16': iso(hours=-1), '17': iso(hours=72)})
@@ -139,3 +145,27 @@ def test_a_search_that_ran_out_of_time_is_said_in_the_briefing():
     assert late['searched'] is False
     whole = lambda forecast: briefing(dict(state(), forecasts=[forecast]))
     assert 'nåede ikke alle planer' in whole(late) and 'nåede ikke' not in whole(autopilot.advice(report()))
+
+
+def test_a_round_costs_three_runs_however_often_the_clock_starts():
+    deadline, last, runs = NOW+timedelta(hours=60), NOW-timedelta(hours=1), []
+    for step in range(60*2):
+        now = NOW+timedelta(minutes=30*step+7)
+        value = dict(deadlines={'17': deadline.isoformat(), '18': (deadline+timedelta(days=7)).isoformat()}, finished_at=last.isoformat())
+        if due(value, now):
+            runs.append((deadline-now).total_seconds()/3600)
+            last = now
+    assert len(runs) == 3 and all(mark-1 < left <= mark for left, mark in zip(runs, (36, 18, 5)))
+
+
+def test_matches_that_are_over_count_before_fpl_confirms_them_but_not_a_match_being_played():
+    from fpl_model.readiness import assess_deadline_readiness
+    fixture = lambda i, **k: dict(dict(id=i, event=16, started=True, finished=False, finished_provisional=True), **k)
+    data = dict(as_of_at=NOW.isoformat(), events=[dict(id=17, deadline_time=iso(hours=30))], fixtures=[fixture(1), fixture(2, finished=True)])
+    original = data['fixtures'][0]
+    assert assess_deadline_readiness(data, NOW)['new_forecast_status'] == 'limited'
+    assert autopilot.count_played(data) == 1 and assess_deadline_readiness(data, NOW)['new_forecast_status'] == 'ready'
+    assert original['finished'] is False                        # the official record itself is not changed
+    data['fixtures'].append(fixture(3, finished_provisional=False))
+    assert autopilot.count_played(data) == 0 and assess_deadline_readiness(data, NOW)['new_forecast_status'] == 'limited'
+    assert 'foreløbige' in briefing(state(unconfirmed_matches=10)) and 'foreløbige' not in briefing(state())
