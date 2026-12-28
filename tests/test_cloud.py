@@ -145,7 +145,7 @@ def test_files_outside_the_project_are_refused_and_existing_folders_kept(root, t
 
 
 def state(captain='Haaland', reviews=(), problem=None, hours=27):
-    return dict(next_event=17, deadlines={'17': (NOW+timedelta(hours=hours)).isoformat()}, problem=problem, reviews=list(reviews),
+    return dict(next_event=17, deadlines={'17': (NOW+timedelta(hours=hours)).isoformat()}, problem=problem, reviews=list(reviews), finished_at=NOW.isoformat(),
                 forecasts=[] if problem else [dict(sell=['A'], buy=['B'], chip='bboost', captain=captain)],
                 briefing='# GW17: Sælg A · køb B\n\nDeadline.\n\n**GW16 bagefter:** forslaget gav 60 point.\n')
 
@@ -168,6 +168,7 @@ def test_a_round_gives_one_message_then_only_changes_and_the_last_run(tmp_path):
     assert run(state(), 0) == ['open'] and issues.log[0][1] == 'GW17: Sælg A · køb B'
     assert run(state(), 7) == ['edit']
     assert run(state('Palmer'), 8) == ['comment', 'edit'] and 'ændret' in issues.log[0][2]
+    assert run(state('Palmer'), 20) == ['edit']
     assert run(state('Palmer'), 24) == ['comment', 'edit'] and 'det samme' in issues.log[0][2]
     assert run(state('Palmer'), 25) == ['edit']
     assert run(state(), 28) == []                        # the deadline has passed

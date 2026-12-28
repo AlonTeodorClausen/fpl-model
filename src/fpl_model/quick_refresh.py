@@ -178,8 +178,10 @@ def load_current_inputs(context_snapshot, history_snapshot, *, season='2026-2027
     changed_team_ids = sorted(i for i in set(current_players) & set(old_players)
                               if current_players[i]['team'] != old_players[i]['team'])
     old_fixtures = {f['id']: f for f in history['fixtures']}
-    newly_finished = sorted(f['id'] for f in context['fixtures'] if f.get('finished')
-                            and not old_fixtures.get(f['id'], {}).get('finished'))
+    # A match is over before it is confirmed. Rows fetched while it was played must be fetched again both times.
+    newly_finished = sorted(f['id'] for f in context['fixtures']
+                            if any(f.get(k) and not old_fixtures.get(f['id'], {}).get(k)
+                                   for k in ('finished_provisional', 'finished')))
     newly_started = sorted(f['id'] for f in context['fixtures'] if f.get('started')
                            and not old_fixtures.get(f['id'], {}).get('started'))
     revised_results = sorted(f['id'] for f in context['fixtures'] if f.get('finished')

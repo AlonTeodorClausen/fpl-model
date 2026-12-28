@@ -9,13 +9,13 @@ from pathlib import Path
 import re
 import subprocess
 
-from fpl_model.autopilot import FORECAST_WINDOW
+from fpl_model.autopilot import FORECAST_WINDOW, MARKS, danish_time
 from fpl_model.label_contracts import utc
 
 FAILED = 'FPL-autopiloten kunne ikke køre'
-LAST_RUN = timedelta(hours=8)  # there is no later run before a deadline this close
+LAST_RUN = MARKS[-1]  # there is no planned run after this one before the deadline
 FOOT = ('\n\n[Lav ændringerne i FPL](https://fantasy.premierleague.com/transfers). Du får besked, hvis rådet '
-        'ændrer sig, og en sidste besked samme dag som deadline.')
+        'ændrer sig, og når den har regnet for sidste gang før deadline. Senest regnet {}.')
 
 
 def plan(state, sent, now, window=FORECAST_WINDOW):
@@ -40,7 +40,7 @@ def plan(state, sent, now, window=FORECAST_WINDOW):
     else:
         main = state['forecasts'][0]
         advice = dict(sell=sorted(main['sell']), buy=sorted(main['buy']), chip=main.get('chip'), captain=main['captain'])
-    title, text, last = head, body.strip()+FOOT, left <= LAST_RUN
+    title, text, last = head, body.strip()+FOOT.format(danish_time(state['finished_at'])), left <= LAST_RUN
     before = rounds.get(event)
     if before is None:
         return [*actions, dict(do='open', event=event, title=title, body=text, advice=advice, last=last)]

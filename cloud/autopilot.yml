@@ -3,8 +3,9 @@ name: FPL-autopilot
 
 on:
   schedule:
-    # Danish time. The second start of each pair does nothing if the first one worked.
-    - cron: '43 8,9,15,16 * * *'
+    # Danish time. GitHub starts late and skips some, so it is asked often; the autopilot itself
+    # decides whether a run is due (three per round), and a start with nothing to do takes a minute.
+    - cron: '17 6-23 * * *'
       timezone: 'Europe/Copenhagen'
   workflow_dispatch:
     inputs:
