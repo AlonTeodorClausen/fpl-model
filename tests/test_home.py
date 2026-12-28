@@ -41,7 +41,7 @@ def test_front_page_shows_answer_pitch_and_why_without_controls(saved, monkeypat
     assert [h.value for h in app.subheader] == ['Hvorfor?']
     assert html.count('<div popover id="spiller-5-') == 15
     assert all(html.count(f'popovertarget="{i}"') == 2 for i in re.findall(r'popover id="([^"]+)"', html))
-    assert [b.label for b in app.button] == ['Ret holdet, eller regn på noget andet']
+    assert [b.label for b in app.button] == ['Lang plan: op til 10 runder og Wildcard', 'Ret holdet, eller regn på noget andet']
     assert not app.number_input and not app.selectbox and not app.dataframe
 
 
@@ -68,7 +68,7 @@ def test_changed_team_is_flagged(saved):
 def test_menu_has_three_pages_and_tools_lead_back(saved):
     app = AppTest.from_file(APP).run(timeout=30)
     assert next(w for w in app.segmented_control if w.label == 'Side').options == ['Mit hold', 'Udvikling', 'Dokumentation']
-    app.button[0].click().run(timeout=60)
+    next(b for b in app.button if b.label.startswith('Ret holdet')).click().run(timeout=60)
     assert not app.exception and [t.value for t in app.title] == ['Justér']
     next(b for b in app.button if b.label == 'Tilbage til Mit hold').click().run(timeout=30)
     assert not app.exception and 'home-card' in markup(app) and 'vis' not in app.query_params

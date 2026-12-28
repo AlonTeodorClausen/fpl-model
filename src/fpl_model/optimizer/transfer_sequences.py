@@ -14,6 +14,9 @@ from fpl_model.optimizer.squad import COUNTS, MINIMUM, MAXIMUM, validate_squad
 from fpl_model.optimizer.transfers import NoTransferSolution
 
 
+MAX_ROUNDS=10  # longer plans are possible, but less certain: notes/long_plan.md
+
+
 def relevant_rows(rows_by_event, keep_ids, *, excluded=(), clubs=5):
     """Leave out players that cannot improve a plan, so chip plans can be solved in time.
 
@@ -40,10 +43,10 @@ def relevant_rows(rows_by_event, keep_ids, *, excluded=(), clubs=5):
 def optimize_sequence(rows_by_event, profile, *, first_count=0, max_per_gw=2,
                       max_total=4, locked=(), excluded=(), allow_hits=False,
                       bench_weight=.1, time_limit=30, chip_plan=None, chip_context=None,
-                      free_count=False):
+                      free_count=False, wanted=(), wanted_from=None, gap=.0001):
     events=sorted(rows_by_event)
-    if not 1<=len(events)<=4 or events!=list(range(events[0],events[0]+len(events))):
-        raise ValueError('Vælg 1–4 sammenhængende GWs.')
+    if not 1<=len(events)<=MAX_ROUNDS or events!=list(range(events[0],events[0]+len(events))):
+        raise ValueError(f'Vælg 1–{MAX_ROUNDS} sammenhængende GWs.')
     chip_plan=chip_plan or {}
     if chip_plan:
         if chip_context is None:raise ValueError('Chipplan kræver deadline og prognosetidspunkt.')
@@ -75,6 +78,9 @@ def optimize_sequence(rows_by_event, profile, *, first_count=0, max_per_gw=2,
     sales={p['player_id']:p['selling_price'] for p in profile['players']}; owned=set(sales)
     if not set(locked)<=lockable or not set(excluded)<=set(ids) or set(locked)&set(excluded):
         raise ValueError('Ukendte eller modstridende behold/udeluk-valg.')
+    # Players the user wants in the squad from one round on, for example after a wildcard.
+    if not set(wanted)<=set(ids) or set(wanted)&set(excluded) or (wanted and wanted_from not in events):
+        raise ValueError('Ukendte eller modstridende ønskede spillere.')
     objective=[]; lower=[]; upper=[]
     def variables(count, high=1):
         out=np.arange(len(objective),len(objective)+count)
@@ -140,7 +146,7 @@ def optimize_sequence(rows_by_event, profile, *, first_count=0, max_per_gw=2,
             objective[x]=-weight*table[i]['xp']
             objective[y]=-(1-weight)*table[i]['xp'];objective[c]=-(2 if chip=='triple_captain' else 1)*table[i]['xp']
             add({y:1,x:-1},-np.inf,0);add({c:1,y:-1},-np.inf,0)
-            if pid in locked:lower[x]=1
+            if pid in locked or (pid in wanted and event>=wanted_from):lower[x]=1
             if pid in excluded:upper[x]=0
             if not r.get('can_select',True):upper[b]=0
         add(cash,0 if t else profile['bank']-sum(r['price']-sales[r['player_id']] for r in rows if r['player_id'] in owned))
@@ -156,7 +162,7 @@ def optimize_sequence(rows_by_event, profile, *, first_count=0, max_per_gw=2,
         for i,v in terms.items():matrix[k,i]=v
     result=milp(np.array(objective),integrality=np.ones(len(objective)),bounds=Bounds(lower,upper),
                 constraints=LinearConstraint(matrix.tocsr(),low,high),
-                options={'time_limit':time_limit,'mip_rel_gap':.0001})
+                options={'time_limit':time_limit,'mip_rel_gap':gap})
     if result.x is None:
         raise NoTransferSolution('Ingen lovlig plan fundet' if result.status==2 else 'Ingen plan fundet inden solverens tidsgrænse.')
     pool={r['player_id']:r for r in rows}; current=set(owned); remaining_original=set(owned)

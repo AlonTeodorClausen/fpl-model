@@ -2,8 +2,8 @@
 import streamlit as st
 
 PAGES = ('Mit hold', 'Udvikling', 'Dokumentation')
-# ?vis=... opens a tool. Justér is linked from Mit hold; analyse is only for model work.
-TOOLS = ('juster', 'analyse')
+# ?vis=... opens a tool. Justér and langplan are linked from Mit hold; analyse is only for model work.
+TOOLS = ('juster', 'langplan', 'analyse')
 
 
 def current_tool():

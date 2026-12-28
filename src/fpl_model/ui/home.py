@@ -212,25 +212,46 @@ def _empty(title, text, button='Gå til Justér'):
     st.button(button, type='primary', on_click=open_tool, args=('juster',))
 
 
-def render():
+def official_data(root):
+    """The newest official data that can be read."""
     from fpl_model import prototype_data
+    from fpl_model.io import SnapshotError
+    from fpl_model.ui import my_team as base
+    paths = prototype_data.snapshot_paths(root/'data/raw')
+    if not paths:
+        raise ValueError('Der er ikke hentet data endnu.')
+    for path in paths:
+        try:
+            return base._load_local_choice(paths, path, '2026-2027', allow_history_fallback=True)[1]
+        except (SnapshotError, OSError, ValueError, KeyError, TypeError):
+            continue
+    raise ValueError('De hentede data kan ikke bruges.')
+
+
+def show_squad(data, players_by_event, weeks, shown, lineup, *, new=(), chip=None, flagged=False):
+    """The pitch for one round, and a card per player with every round in the plan."""
+    clubs = {t['id']: t.get('short_name', '?') for t in data['teams']}
+    teams = {p['id']: p['team'] for p in data['players']}
+    flags = {p['id']: f"{p['chance_of_playing_next_round']} %" if p.get('chance_of_playing_next_round') is not None else 'Tvivl'
+             for p in data['players'] if p.get('status') not in ('a', None)} if flagged else {}
+    media = official_media(data['players'], data['teams'])
+    games = lambda pid, e=shown: opponents(data['fixtures'], clubs, teams.get(pid), e)
+    st.html(pitch_html(by_event(players_by_event, shown), lineup, new=new, chip=chip, media=media, flags=flags, event=shown, games=games))
+    by_week = {e: {r['player_id']: r for r in by_event(players_by_event, e)} for e in weeks}
+    club_names = {t['id']: t.get('name', '') for t in data['teams']}
+    news = {p['id']: p.get('news') or '' for p in data['players']}
+    st.html(''.join(player_html(i, shown, {e: by_week[e][i] for e in weeks if i in by_week[e]}, media=media.get(i) or {},
+                                club=club_names.get(teams.get(i), ''), games=games, price=by_week[shown][i].get('price'), news=news.get(i, ''))
+                    for i in (*lineup['starters'], *lineup['bench'])))
+    st.caption('Tallet er spillerens forventede point. Anførerens tæller dobbelt. Tryk på en spiller for at se mere.')
+
+
+def render():
     from fpl_model.io import SnapshotError
     from fpl_model.ui import my_team as base
     root, now = base.LOCAL_ROOT, datetime.now(timezone.utc)
     try:
-        paths = prototype_data.snapshot_paths(root/'data/raw')
-        if not paths:
-            raise ValueError('Der er ikke hentet data endnu.')
-        season = '2026-2027'
-        data = None
-        for path in paths:
-            try:
-                _, data, _ = base._load_local_choice(paths, path, season, allow_history_fallback=True)
-                break
-            except (SnapshotError, OSError, ValueError, KeyError, TypeError):
-                continue
-        if data is None:
-            raise ValueError('De hentede data kan ikke bruges.')
+        data = official_data(root)
     except (SnapshotError, OSError, ValueError, KeyError) as exc:
         return _empty('Ingen data endnu', f'{exc} Hent dem på Justér.')
     future = sorted((e for e in data['events'] if utc(e['deadline_time']) > now), key=lambda e: e['id'])
@@ -273,6 +294,7 @@ def render():
     st.html(card_html(decision, names=name, captain=rows[by_event(plan['lineups'], decision['event'])['captain']]['name'],
                       chip=plan['steps'][0].get('chip'), last_event=weeks[-1], days_left=days_left, deadline=friendly_time(event['deadline_time'])))
     odds_choice(root, reports, event, report, chosen)
+    st.button('Lang plan: op til 10 runder og Wildcard', on_click=open_tool, args=('langplan',), icon=':material/calendar_month:')
 
     used = {s['event']: LABELS[s['chip']] for s in plan['steps'] if s.get('chip')}
     label = lambda e: f'GW{e}'+(f' · {used[e]}' if e in used else '')
@@ -289,22 +311,8 @@ def render():
             move = ('Free Hit: holdet her gælder kun denne runde. Bagefter får du dit eget tilbage.'
                     if step['chip'] == 'free_hit' else 'Wildcard: et nyt hold uden pointfradrag.')
         st.caption(move+' Planen regnes ud igen før hver deadline og kan nå at ændre sig.')
-    clubs = {t['id']: t.get('short_name', '?') for t in data['teams']}
-    teams = {p['id']: p['team'] for p in data['players']}
-    flags = {p['id']: f"{p['chance_of_playing_next_round']} %" if p.get('chance_of_playing_next_round') is not None else 'Tvivl'
-             for p in data['players'] if p.get('status') not in ('a', None)}
-    media = official_media(data['players'], data['teams'])
-    games = lambda pid, e=shown: opponents(data['fixtures'], clubs, teams.get(pid), e)
-    lineup = by_event(plan['lineups'], shown)
-    st.html(pitch_html(by_event(report['players_by_event'], shown), lineup, new=() if step.get('chip') in REBUILDS else step['in'], chip=step.get('chip'),
-                       media=media, flags=flags if shown == weeks[0] else {}, event=shown, games=games))
-    by_week = {e: {r['player_id']: r for r in by_event(report['players_by_event'], e)} for e in weeks}
-    club_names = {t['id']: t.get('name', '') for t in data['teams']}
-    news = {p['id']: p.get('news') or '' for p in data['players']}
-    st.html(''.join(player_html(i, shown, {e: by_week[e][i] for e in weeks if i in by_week[e]}, media=media.get(i) or {},
-                                club=club_names.get(teams.get(i), ''), games=games, price=by_week[shown][i].get('price'), news=news.get(i, ''))
-                    for i in (*lineup['starters'], *lineup['bench'])))
-    st.caption('Tallet er spillerens forventede point. Anførerens tæller dobbelt. Tryk på en spiller for at se mere.')
+    show_squad(data, report['players_by_event'], weeks, shown, by_event(plan['lineups'], shown), chip=step.get('chip'),
+               new=() if step.get('chip') in REBUILDS else step['in'], flagged=shown == weeks[0])
 
     st.subheader('Hvorfor?')
     st.markdown('\n'.join('- '+line for line in why(report, plan, decision, chips=chip_lines(report.get('chip_advice'), event['id']) or chip_line(profile, event['id']))))

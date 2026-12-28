@@ -31,6 +31,11 @@ AUTOMATIC = (
     ('Når runden er slut', 'Den sammenligner prognosen med virkeligheden og opdaterer siden Udvikling.'),
     ('Det gør du selv', 'Transfers, anfører og chips. FPL Lab logger aldrig ind på dit FPL-hold.'),
 )
+LONG = (
+    ('Modellen kan godt se 10 runder frem', 'De 30 spillere, den troede mest på, gav 4,7 point i næste runde og 4,0 ti runder ude. Pointgennemsnittet fandt spillere til 4,1 og 3,8.'),
+    ('De ugentlige råd ser stadig fire frem', 'Seks runder gav 2 point mere på en sæson, otte gav 25 færre. Begge dele kan være held.'),
+    ('Et Wildcard gav 15 point i snit', 'Det var en fordel i 55 % af tilfældene, og gevinsten kom i de første fem runder. Siden råder dig derfor til at gemme det, når den ikke kan finde mindst 15.'),
+)
 WORDS = (
     ('Forventede point', 'Gennemsnittet af alt, der kan ske i kampen, vægtet efter hvor sandsynligt det er. Et tal på 5 betyder ikke, at spilleren får 5.'),
     ('xG og xA', 'Hvor mange mål og assists en spillers chancer normalt giver. Mere stabilt end de mål, der faktisk faldt.'),
@@ -124,6 +129,10 @@ def show_overview(root):
     st.markdown('På Mit hold kan du slå **Regn med bookmakernes odds** til. Så er holdenes forventede mål halvt modellens og halvt bookmakernes. '
                 'Spilletiden ændres ikke. Reglerne for testen blev skrevet ned, før den blev kørt på 2025/26.')
     st.html(pairs_html(ODDS))
+
+    st.header('Hvor langt frem?', anchor=False)
+    st.markdown('Siden **Lang plan** åbner du fra Mit hold. Den er testet på tre tidligere sæsoner med samme model, trænet uden den sæson, der blev testet.')
+    st.html(pairs_html(LONG))
 
     st.header('Det kan den ikke', anchor=False)
     st.html(pairs_html(LIMITS))
