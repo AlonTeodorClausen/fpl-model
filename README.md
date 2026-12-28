@@ -14,7 +14,7 @@ make install
 make app
 ```
 
-Åbn http://127.0.0.1:8501. `make test` kører de offline tests. Alle kommandoer bruger projektets egen `.venv`.
+Åbn http://127.0.0.1:8501. På Mac kan du i stedet dobbeltklikke på `FPL Lab.command` i mappen. `make test` kører de offline tests. Alle kommandoer bruger projektets egen `.venv`.
 
 ## Autopilot
 
