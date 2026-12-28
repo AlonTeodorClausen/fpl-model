@@ -43,7 +43,7 @@ def relevant_rows(rows_by_event, keep_ids, *, excluded=(), clubs=5):
 def optimize_sequence(rows_by_event, profile, *, first_count=0, max_per_gw=2,
                       max_total=4, locked=(), excluded=(), allow_hits=False,
                       bench_weight=.1, time_limit=30, chip_plan=None, chip_context=None,
-                      free_count=False, wanted=(), wanted_from=None, gap=.0001):
+                      free_count=False, wanted=(), wanted_from=None, gap=.0001, fixed=None):
     events=sorted(rows_by_event)
     if not 1<=len(events)<=MAX_ROUNDS or events!=list(range(events[0],events[0]+len(events))):
         raise ValueError(f'Vælg 1–{MAX_ROUNDS} sammenhængende GWs.')
@@ -81,6 +81,10 @@ def optimize_sequence(rows_by_event, profile, *, first_count=0, max_per_gw=2,
     # Players the user wants in the squad from one round on, for example after a wildcard.
     if not set(wanted)<=set(ids) or set(wanted)&set(excluded) or (wanted and wanted_from not in events):
         raise ValueError('Ukendte eller modstridende ønskede spillere.')
+    # Squads that are already decided for some rounds; only the other rounds are planned.
+    fixed={e:set(squad) for e,squad in (fixed or {}).items()}
+    if any(e not in events or len(s)!=15 or not s<=set(ids) or s&set(excluded) for e,s in fixed.items()):
+        raise ValueError('Ukendt eller modstridende fastlagt hold.')
     objective=[]; lower=[]; upper=[]
     def variables(count, high=1):
         out=np.arange(len(objective),len(objective)+count)
@@ -148,6 +152,7 @@ def optimize_sequence(rows_by_event, profile, *, first_count=0, max_per_gw=2,
             add({y:1,x:-1},-np.inf,0);add({c:1,y:-1},-np.inf,0)
             if pid in locked or (pid in wanted and event>=wanted_from):lower[x]=1
             if pid in excluded:upper[x]=0
+            if event in fixed:lower[x]=upper[x]=int(pid in fixed[event])
             if not r.get('can_select',True):upper[b]=0
         add(cash,0 if t else profile['bank']-sum(r['price']-sales[r['player_id']] for r in rows if r['player_id'] in owned))
         add({int(i):1 for i in w['xi']},11);add({int(i):1 for i in w['captain']},1)

@@ -44,10 +44,15 @@ Laver man transfers bagefter, er horisonten uden målbar betydning. Lader man ho
 
 ## Reglerne på siden Lang plan
 
-1. Planen regnes uden Wildcard og med Wildcard i hver mulig runde, der har mindst fire runder tilbage i planen. Transfers optimeres samtidig: højst to pr. runde og i alt én pr. runde i planen.
-2. Under 15 ventede point er rådet at gemme Wildcardet. Grænsen er testens gennemsnit. Den ventede gevinst fra planen og den faktiske fra testen er ikke målt på samme måde, så grænsen er en tommelfingerregel. Slutter planen i GW38, bruges chippen, når den ventes at give noget.
-3. Spillere med en dato fra FPL tæller med fra datoen. Efter en skade tæller den første kamp halvt. Uden dato er de ude i hele planen.
-4. Planer, der ligger inden for 3 point, kaldes lige gode. Søgningen stopper efter et minut og kan være 2–4 point fra det bedste.
-5. Planen gemmes i `artifacts/long_plans` og indgår hverken i det ugentlige råd, autopiloten eller bedømmelsen af modellerne.
+1. **Planen fortsætter den på Mit hold** (tilføjet 28. december 2026): holdet i hver af de fire runder ligger fast, indtil et eventuelt Wildcard, og de chips, Mit hold har planlagt, er med, for eksempel et gammelt Free Hit i GW19. Ved et Wildcard gælder det kun runderne før. Regnet 28. december kostede det 5 ventede point over 10 runder mod kun at låse holdet i GW18 (596,8 mod 602,0), men søgningen er selv 2–4 point usikker, og del 3 viste, at en længere horisont ikke gav flere point i praksis. Er der intet råd endnu, lægges et ubrugt gammelt Free Hit i GW19. Har du fravalgt en spiller, som rådet vil købe, eller er han blevet for dyr, regnes planen uden rådet, og siden siger det.
+2. Planen regnes uden Wildcard og med Wildcard i hver mulig runde, der har mindst fire runder tilbage i planen. Transfers optimeres samtidig: højst to pr. runde og i alt én pr. runde i planen.
+3. Under 15 ventede point er rådet at gemme Wildcardet. Grænsen er testens gennemsnit. Den ventede gevinst fra planen og den faktiske fra testen er ikke målt på samme måde, så grænsen er en tommelfingerregel. Slutter planen i GW38, bruges chippen, når den ventes at give noget.
+4. Spillere med en dato fra FPL tæller med fra datoen. Efter en skade tæller den første kamp halvt. Uden dato er de ude i hele planen.
+5. Planer, der ligger inden for 3 point, kaldes lige gode. Søgningen stopper efter et minut og kan være 2–4 point fra det bedste.
+6. Siden viser først en retning: spillere, der er kommet til eller væk efter seks runder i mindst to tredjedele af planerne. Et enkelt skift langt fremme er kun ét af mange næsten lige gode.
+7. Siden advarer, når rådet på Mit hold er ændret, siden planen blev lavet.
+8. Planen gemmes i `artifacts/long_plans` og indgår hverken i det ugentlige råd, autopiloten eller bedømmelsen af modellerne.
+
+**Hvorfor reglen om Mit hold kom til:** 28. december sagde Lang plan "sælg Isak, køb Calvert-Lewin", mens Mit hold sagde "behold holdet". Den lange plan var regnet på ældre data og kendte ikke det gamle Free Hit. Med samme data gav de to valg det samme over 10 runder (600,9 point hver), så forskellen betød intet, men så ud som to forskellige råd.
 
 **Ikke dækket:** Free Hit, Bench Boost og Triple Captain i anden halvdel, prisændringer og nye skader. Spillere, der vender tilbage, får stadig for lav startchance af v4 (målt 28. december).

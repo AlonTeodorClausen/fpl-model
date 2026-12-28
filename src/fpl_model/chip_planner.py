@@ -139,8 +139,9 @@ def chip_lines(advice, event):
         who = 'Den tidligere model' if asked.get('model') in (None, STANDARD_MODEL) else model_label(asked['model'])
         doubt = f' {who} foretrækker GW{other}, så valget er tæt.' if other and other != when else ''
         if name == 'free_hit' and gain < INSURANCE and when > event:
-            lines.append(f'**Gem Free Hit til GW{when} som forsikring.** Den ventes kun at give {points(gain)}. '
-                         'Brug den før, hvis flere af dine spillere bliver skadet.')
+            expiry = 'Bagefter udløber det' if when == last else f'Det udløber efter GW{last}'
+            lines.append(f'**Brug dit Free Hit i GW{when}.** {expiry}. Det ventes kun at give {points(gain)}, '
+                         'så det er mest en forsikring: brug det før, hvis flere af dine spillere bliver skadet.')
             continue
         because = {'bench_boost': ', fordi hele bænken tæller med', 'triple_captain': ', fordi anføreren tæller tre gange'}.get(name, '')
         rest = {int(e): v for e, v in row['rounds'].items() if v is not None and int(e) != when and int(e) >= event}
