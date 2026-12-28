@@ -31,6 +31,7 @@ from fpl_model.preferences import use_odds
 from fpl_model.saved_reports import (ADVICE_MODEL, CANDIDATE_MODEL, CANDIDATE_ODDS_MODEL, GAIN_KEPT, ODDS_MODEL, PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL,
                                      counting_reports, model_label)
 from fpl_model.sequence_planner import compare_sequences
+from fpl_model.team_changes import at_current_prices
 from fpl_model.team_import import capture_team, make_draft
 from fpl_model.transfer_planner import forecast_bundle, save_report
 
@@ -170,11 +171,12 @@ def current_team(root, data, entry_id, now):
     imported = capture_team(entry_id, Path(root)/'data/raw', with_economy=True)
     provenance = (saved or {}).get('import_provenance') or {}
     if saved and provenance.get('event') == imported['event'] and not saved.get('price_estimate_ids'):
+        saved = at_current_prices(saved, data['players'])  # a price may have fallen since it was saved
         try:
             validate_profile(saved, data['players'], season=data['season'])
             return saved, 'gemt hold'
         except ValueError:
-            pass  # for example a price fall since it was saved; rebuild below
+            pass  # rebuild below
     if not imported.get('economy'):
         raise ValueError('Holdets bank og transfers kunne ikke beregnes sikkert: '
                          + imported.get('economy_error', 'ukendt årsag'))

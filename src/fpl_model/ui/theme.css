@@ -480,3 +480,13 @@ button.home-player:focus-visible { outline: 3px solid #f2dc7c; outline-offset: 1
 .duel-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .doc-meters > div { grid-template-columns: 7.6rem 1fr 3rem; }
 }
+
+/* Justér: the saved team in one box. */
+.adjust-team { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(1rem, 2.6vw, 1.6rem); }
+.adjust-team dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .9rem 1.4rem; margin: 0 !important; padding: 0 !important; }
+.adjust-team dl > div, .adjust-team dt { margin: 0 !important; padding: 0 !important; }
+.adjust-team dt { color: var(--muted); font-size: .84rem; font-weight: 500; }
+.adjust-team dd { font-size: 1.2rem; font-weight: 800; letter-spacing: -.02em; margin: .15rem 0 0 !important; padding: 0 !important; }
+.adjust-team ul { border-top: 1px solid var(--line); list-style: none; margin: 1.1rem 0 0 !important; padding: .7rem 0 0 !important; }
+.adjust-team li { display: grid; gap: .7rem; grid-template-columns: 5.4rem 1fr; line-height: 1.45; margin: 0 !important; padding: .3rem 0 !important; }
+.adjust-team li span { color: var(--muted); }

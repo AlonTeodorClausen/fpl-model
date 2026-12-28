@@ -24,7 +24,10 @@ if tool == 'analyse':
         render(experimental_mode=True)
     else:
         runpy.run_path(str(ROOT/'src/fpl_model/ui/experiments.py'))
-elif tool == 'juster' or (guest and page == 'Mit hold'):
+elif tool == 'juster':
+    from fpl_model.ui.adjust import render
+    render()
+elif tool == 'planlaeg' or (guest and page == 'Mit hold'):
     # Guests have no saved advice, so their Mit hold is the full planner.
     from fpl_model.ui.my_team import render
     render()

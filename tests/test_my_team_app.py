@@ -274,7 +274,7 @@ def test_planner_can_save_reload_and_compare(monkeypatch,tmp_path):
     save_profile(profile(),tmp_path/'data/processed/my_team.json')
     app=planner_app(str(Path(__file__).resolve().parents[1]/'app.py')).run(timeout=30)
     assert not app.exception
-    assert app.title[0].value=='Justér'
+    assert app.title[0].value=='Alle indstillinger'
     assert next(w for w in app.number_input if w.label=='Bank (£m)').value==1.0
     next(w for w in app.number_input if w.label=='Bank (£m)').set_value(2.0)
     next(b for b in app.button if b.label=='Gem hold').click().run()

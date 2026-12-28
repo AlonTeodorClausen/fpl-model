@@ -95,6 +95,13 @@ def card_html(decision, *, names, captain, last_event, days_left, deadline, chip
             + f'</dl>{note}</section>')
 
 
+def wish_line(report, names):
+    """The user's own wishes from Justér that this advice was calculated with."""
+    chosen = report.get('config') or {}
+    parts = [f'{_join(names(chosen[key]))} {text}' for key, text in (('locked', 'må ikke sælges'), ('excluded', 'må ikke købes')) if chosen.get(key)]
+    return f"Regnet med dine ønsker: {'; '.join(parts)}." if parts else None
+
+
 def last_run_missing(created_at, deadline, now):
     """The planned run closest to the deadline should have come, but the advice is older."""
     planned = utc(deadline)-MARKS[-1]
@@ -334,9 +341,13 @@ def render():
     elif last_run_missing(report['created_at'], event['deadline_time'], now):
         st.warning(f"Den sidste beregning før deadline er ikke kommet. Rådet er fra {friendly_time(report['created_at'])}, "
                    'så tjek nyheder om dine spillere, eller beregn et nyt på Justér.')
+    if note := st.session_state.pop('home_note', None):
+        st.info(note)
     weeks = [s['event'] for s in plan['steps']]
     st.html(card_html(decision, names=name, captain=rows[by_event(plan['lineups'], decision['event'])['captain']]['name'],
                       chip=plan['steps'][0].get('chip'), other=other, last_event=weeks[-1], days_left=days_left, deadline=friendly_time(event['deadline_time'])))
+    if wished := wish_line(report, name):
+        st.caption(wished)
     odds_choice(root, reports, event, report, chosen)
     with st.container(horizontal=True):
         st.button('Lang plan: op til 10 runder og Wildcard', on_click=open_tool, args=('langplan',), icon=':material/calendar_month:')
@@ -376,4 +387,4 @@ def render():
     missing = sum(s['state'] == 'todo' for s in steps)
     with st.expander('Status: alt er klar' if not missing else f'Status: {missing} ting mangler'):
         st.html(week_checklist_html(steps))
-        st.button('Ret holdet, eller regn på noget andet', on_click=open_tool, args=('juster',), icon=':material/tune:')
+        st.button('Skriv en transfer ind, eller få et nyt råd', on_click=open_tool, args=('juster',), icon=':material/tune:')

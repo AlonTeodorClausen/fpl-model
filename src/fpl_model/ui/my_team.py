@@ -383,11 +383,10 @@ def render(*, experimental_mode=False):
     st.session_state['_editor_key_prefix']=state_prefix
     guest=guest_mode()
     st.html('<div class="lab-kicker">FPL LAB · HOLDPLANLÆGGER</div>')
-    st.title('Transferlaboratorium' if experimental_mode else 'Mit hold · næste træk' if guest else 'Justér')
+    st.title('Transferlaboratorium' if experimental_mode else 'Mit hold · næste træk' if guest else 'Alle indstillinger')
     if not experimental_mode:
         st.caption('Prognoser fra model v4' if guest else
-                   'Brug siden, hvis du har lavet en transfer, autopiloten ikke kender, eller vil prøve noget selv. '
-                   'Et nyt forslag herfra erstatter det på Mit hold.')
+                   'Den fulde planlægger. Justér er nok til daglig. Et nyt forslag herfra erstatter det på Mit hold.')
     player_detail_slot=st.container()
     if guest:
         st.caption('Dit hold gemmes kun i denne session. Download det for at beholde det.')
