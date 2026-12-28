@@ -7,6 +7,7 @@ already in the page and opens in the browser, without a new run.
 from datetime import datetime, timedelta, timezone
 from html import escape
 import json
+from pathlib import Path
 
 import streamlit as st
 
@@ -130,7 +131,8 @@ def player_html(pid, event, weeks, *, media, club, games, price=None, news=''):
             f'<button type="button" popovertarget="{ident}" popovertargetaction="hide" aria-label="Luk">×</button></header>'
             + (f'<p class="player-news">{_e(news)}</p>' if news else '')
             + '<dl>'+''.join(f'<div><dt>{k}</dt><dd>{v}</dd></div>' for k, v in facts)+'</dl>'
-            f'<h3>Runderne i planen</h3><ul>{bars}</ul></div>')
+            f'<h3>Runderne i planen</h3><ul>{bars}</ul>'
+            f'<a class="player-compare" href="?vis=sammenlign&amp;spiller={int(pid)}" target="_self">Sammenlign med en anden</a></div>')
 
 
 def why(report, plan, decision, *, chips=()):
@@ -216,12 +218,20 @@ def _empty(title, text, button='Gå til Justér'):
     st.button(button, type='primary', on_click=open_tool, args=('juster',))
 
 
+@st.cache_data(show_spinner=False, max_entries=2)
+def _checked_snapshots(raw_root, stamp):
+    """Every file in every saved download is checked here, which takes seconds, so once per download and not per click."""
+    from fpl_model import prototype_data
+    return prototype_data.snapshot_paths(Path(raw_root))
+
+
 def official_data(root):
     """The newest official data that can be read."""
-    from fpl_model import prototype_data
     from fpl_model.io import SnapshotError
     from fpl_model.ui import my_team as base
-    paths = prototype_data.snapshot_paths(root/'data/raw')
+    raw = root/'data/raw'
+    paths = _checked_snapshots(str(raw), tuple(sorted((p.parent.name, p.stat().st_mtime_ns, base._manifest_stamp(p.parent))
+                                                         for p in raw.glob('*/COMPLETE'))))
     if not paths:
         raise ValueError('Der er ikke hentet data endnu.')
     for path in paths:
@@ -299,7 +309,9 @@ def render():
     st.html(card_html(decision, names=name, captain=rows[by_event(plan['lineups'], decision['event'])['captain']]['name'],
                       chip=plan['steps'][0].get('chip'), last_event=weeks[-1], days_left=days_left, deadline=friendly_time(event['deadline_time'])))
     odds_choice(root, reports, event, report, chosen)
-    st.button('Lang plan: op til 10 runder og Wildcard', on_click=open_tool, args=('langplan',), icon=':material/calendar_month:')
+    with st.container(horizontal=True):
+        st.button('Lang plan: op til 10 runder og Wildcard', on_click=open_tool, args=('langplan',), icon=':material/calendar_month:')
+        st.button('Sammenlign spillere', on_click=open_tool, args=('sammenlign',), icon=':material/compare_arrows:')
 
     used = {s['event']: s['chip'] for s in plan['steps'] if s.get('chip')}
     label = lambda e: round_label(e, used.get(e))

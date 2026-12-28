@@ -31,6 +31,9 @@ elif tool == 'juster' or (guest and page == 'Mit hold'):
 elif tool == 'langplan':
     from fpl_model.ui.long_plan import render
     render()
+elif tool == 'sammenlign':
+    from fpl_model.ui.compare import render
+    render()
 elif page == 'Mit hold':
     from fpl_model.ui.home import render
     render()

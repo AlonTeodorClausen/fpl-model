@@ -156,6 +156,7 @@ def make_plan(bundle, profile, *, advice=None, rounds=None, wanted=(), excluded=
                 best_wildcard=best['wildcard'] if best else None,
                 use_wildcard=bool(best) and (best['gain'] >= WORTH or (events[-1] == 38 and best['gain'] > 0)),
                 plans=plans, failed={str(k): v for k, v in failed.items()}, returning=sorted(dated),
+                points_ahead={e: {r['player_id']: round(r['xp'], 2) for r in bundle['rows'][e]} for e in events},
                 players_by_event={e: [r for r in bundle['rows'][e] if r['player_id'] in shown] for e in events})
 
 
