@@ -128,8 +128,9 @@ def _media_html(player, *, pitch=False):
 
 
 def apply_theme():
+    from fpl_model.ui.chip_art import stylesheet as chip_stylesheet
     stylesheet = Path(__file__).with_name('theme.css').read_text(encoding='utf-8')
-    st.html('<style>' + stylesheet + '</style>')
+    st.html('<style>' + stylesheet + chip_stylesheet() + '</style>')
 
 
 def _player_link(player, clickable):

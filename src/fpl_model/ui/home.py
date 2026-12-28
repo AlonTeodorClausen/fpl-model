@@ -18,6 +18,7 @@ from fpl_model.my_team import load_profile
 from fpl_model.preferences import set_use_odds, use_odds
 from fpl_model.saved_reports import (ADVICE_MODEL, GAIN_KEPT, ODDS_MODEL, advice_row, latest_for_deadline,
                                      same_team, week_checklist)
+from fpl_model.ui.chip_art import EFFECT, art_html, banner_html, round_label
 from fpl_model.ui.decision_summary import sequence_decision
 from fpl_model.ui.navigation import open_tool
 from fpl_model.ui.presentation import (_image_url, da, friendly_time, official_media,
@@ -66,21 +67,23 @@ def card_html(decision, *, names, captain, last_event, days_left, deadline, chip
         note = '<p class="home-note">Aktivér først chippen tæt på deadline. En skade kan ændre valget, og den kan kun bruges én gang.</p>'
     elif decision['count'] and decision['next_gw_gain'] < 1:
         note = '<p class="home-note">Det er tæt på lige. Vent gerne med at handle til tættere på deadline.</p>'
-    return (f'<section class="home-card" aria-label="Forslag til GW{event}">'
+    return (f'<section class="home-card{f" chip-play chip-{chip}" if chip else ""}" aria-label="Forslag til GW{event}">'
             f'<div class="home-when"><span>GW{event}</span><span>Deadline {_e(deadline)} · {_e(days_left)}</span></div>'
-            f'<h1>{heading}</h1>'+(f'<p class="home-chip">Brug {LABELS[chip]}</p>' if chip and not rebuild else '')+'<dl>'
+            + (art_html() if chip else '')+f'<h1>{heading}</h1>'+(f'<p class="home-chip">Brug {LABELS[chip]}</p>' if chip and not rebuild else '')+'<dl>'
             + ''.join(f'<div><dt>{label}</dt><dd>{value}</dd></div>' for label, value in stats)
             + f'</dl>{note}</section>')
 
 
-def pitch_html(rows, lineup, *, new=(), media, games, flags, event, chip=None):
-    """Starting eleven and bench. Fits a phone without sideways scrolling."""
+def pitch_html(rows, lineup, *, new=(), media, games, flags, event, chip=None, chip_text=None):
+    """Starting eleven and bench. Fits a phone without sideways scrolling. A chip gives the round its own look."""
+    boosted = chip == 'bench_boost'
     pool = {r['player_id']: r for r in rows}
 
     def token(pid, label=''):
         r, m = pool[pid], media.get(pid) or {}
         photo = _image_url('player', m.get('photo_code'))
-        mark = ('<b class="home-c" title="Anfører">C</b>' if pid == lineup['captain'] else
+        mark = ('<b class="home-c home-c3" title="Anfører, tæller tre gange">3×</b>' if pid == lineup['captain'] and chip == 'triple_captain' else
+                '<b class="home-c" title="Anfører">C</b>' if pid == lineup['captain'] else
                 '<b class="home-c home-v" title="Viceanfører">V</b>' if pid == lineup['vice_captain'] else '')
         tag = '<i class="home-new">Ny</i>' if pid in new else ''
         if pid in flags:
@@ -96,11 +99,12 @@ def pitch_html(rows, lineup, *, new=(), media, games, flags, event, chip=None):
 
     lines = ''.join('<div class="home-line">'+''.join(token(i) for i in lineup['starters'] if pool[i]['position'] == pos)+'</div>'
                     for pos in (1, 2, 3, 4))
-    order = {pid: 'Målmand' if pool[pid]['position'] == 1 else f'{n}. reserve' for n, pid in enumerate(lineup['bench'])}
+    order = {pid: 'Tæller med' if boosted else 'Målmand' if pool[pid]['position'] == 1 else f'{n}. reserve' for n, pid in enumerate(lineup['bench'])}
     bench = ''.join(token(i, order[i]) for i in lineup['bench'])
-    return (f'<div class="home-pitch" role="group" aria-label="Startopstilling">{lines}</div>'
-            + ('<div class="home-boost">Bench Boost: alle fire på bænken tæller med</div>' if chip == 'bench_boost' else '')
-            + f'<div class="home-bench" role="group" aria-label="Bænk i rækkefølge">{bench}</div>')
+    themed = f' chip-pitch chip-{chip}' if chip else ''
+    return ((banner_html(chip, f'{LABELS[chip]} i GW{int(event)}', chip_text or EFFECT[chip], 'is-top') if chip else '')
+            + f'<div class="home-pitch{themed}" role="group" aria-label="Startopstilling">{lines}</div>'
+            f'<div class="home-bench{" is-boosted" if boosted else ""}" role="group" aria-label="{"Bænken tæller med" if boosted else "Bænk i rækkefølge"}">{bench}</div>')
 
 
 def player_html(pid, event, weeks, *, media, club, games, price=None, news=''):
@@ -228,7 +232,7 @@ def official_data(root):
     raise ValueError('De hentede data kan ikke bruges.')
 
 
-def show_squad(data, players_by_event, weeks, shown, lineup, *, new=(), chip=None, flagged=False):
+def show_squad(data, players_by_event, weeks, shown, lineup, *, new=(), chip=None, chip_text=None, flagged=False):
     """The pitch for one round, and a card per player with every round in the plan."""
     clubs = {t['id']: t.get('short_name', '?') for t in data['teams']}
     teams = {p['id']: p['team'] for p in data['players']}
@@ -236,14 +240,15 @@ def show_squad(data, players_by_event, weeks, shown, lineup, *, new=(), chip=Non
              for p in data['players'] if p.get('status') not in ('a', None)} if flagged else {}
     media = official_media(data['players'], data['teams'])
     games = lambda pid, e=shown: opponents(data['fixtures'], clubs, teams.get(pid), e)
-    st.html(pitch_html(by_event(players_by_event, shown), lineup, new=new, chip=chip, media=media, flags=flags, event=shown, games=games))
+    st.html(pitch_html(by_event(players_by_event, shown), lineup, new=new, chip=chip, chip_text=chip_text, media=media, flags=flags, event=shown, games=games))
     by_week = {e: {r['player_id']: r for r in by_event(players_by_event, e)} for e in weeks}
     club_names = {t['id']: t.get('name', '') for t in data['teams']}
     news = {p['id']: p.get('news') or '' for p in data['players']}
     st.html(''.join(player_html(i, shown, {e: by_week[e][i] for e in weeks if i in by_week[e]}, media=media.get(i) or {},
                                 club=club_names.get(teams.get(i), ''), games=games, price=by_week[shown][i].get('price'), news=news.get(i, ''))
                     for i in (*lineup['starters'], *lineup['bench'])))
-    st.caption('Tallet er spillerens forventede point. Anførerens tæller dobbelt. Tryk på en spiller for at se mere.')
+    times = 'tre gange' if chip == 'triple_captain' else 'dobbelt'
+    st.caption(f'Tallet er spillerens forventede point. Anførerens tæller {times}. Tryk på en spiller for at se mere.')
 
 
 def render():
@@ -296,8 +301,8 @@ def render():
     odds_choice(root, reports, event, report, chosen)
     st.button('Lang plan: op til 10 runder og Wildcard', on_click=open_tool, args=('langplan',), icon=':material/calendar_month:')
 
-    used = {s['event']: LABELS[s['chip']] for s in plan['steps'] if s.get('chip')}
-    label = lambda e: f'GW{e}'+(f' · {used[e]}' if e in used else '')
+    used = {s['event']: s['chip'] for s in plan['steps'] if s.get('chip')}
+    label = lambda e: round_label(e, used.get(e))
     shown = weeks[0]
     if len(weeks) > 1:
         shown = st.segmented_control('Runde', weeks, default=weeks[0], format_func=label,
@@ -306,11 +311,10 @@ def render():
     if shown != weeks[0]:
         week_names = {r['player_id']: r['name'] for r in by_event(report['players_by_event'], shown)}
         move = (f"Planlagt: sælg {_join(week_names[i] for i in step['out'])}, køb {_join(week_names[i] for i in step['in'])}."
-                if step['in'] else 'Ingen transfer planlagt.')
+                if step['in'] else 'Ingen transfer planlagt.')+' '
         if step.get('chip') in REBUILDS:
-            move = ('Free Hit: holdet her gælder kun denne runde. Bagefter får du dit eget tilbage.'
-                    if step['chip'] == 'free_hit' else 'Wildcard: et nyt hold uden pointfradrag.')
-        st.caption(move+' Planen regnes ud igen før hver deadline og kan nå at ændre sig.')
+            move = ''  # the banner on the pitch says it
+        st.caption(move+'Planen regnes ud igen før hver deadline og kan nå at ændre sig.')
     show_squad(data, report['players_by_event'], weeks, shown, by_event(plan['lineups'], shown), chip=step.get('chip'),
                new=() if step.get('chip') in REBUILDS else step['in'], flagged=shown == weeks[0])
 
