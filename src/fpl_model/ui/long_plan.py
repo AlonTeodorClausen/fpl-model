@@ -10,14 +10,14 @@ from math import ceil
 
 import streamlit as st
 
-from fpl_model import long_plan
+from fpl_model import chip_options, long_plan
 from fpl_model.chips import LABELS, REBUILDS
 from fpl_model.io import SnapshotError
 from fpl_model.label_contracts import utc
 from fpl_model.my_team import load_profile
 from fpl_model.preferences import use_odds
 from fpl_model.saved_reports import advice_row, same_team
-from fpl_model.ui.chip_art import EFFECT, art_html, banner_html, cards_html, halves, round_label
+from fpl_model.ui.chip_art import EFFECT, art_html, banner_html, cards_html, halves, ideas_html, round_label, season_html
 from fpl_model.ui.decision_summary import sequence_decision
 from fpl_model.ui.documentation import pairs_html
 from fpl_model.ui.home import POSITION, _empty, _join, advice_text, by_event, official_data, show_squad
@@ -41,8 +41,11 @@ def weekly_advice(root, event, profile):
         return None
 
 
-def card_html(report):
+def card_html(report, later=None):
+    """later: a suggested wildcard round after the ones the plan has tried."""
     heading, text = long_plan.verdict(report)
+    if later and not report['use_wildcard']:
+        text += f' Et godt bud er GW{later}, lige før en mulig dobbeltrunde.'
     best = long_plan.plan_for(report, report['best_wildcard']) if report['best_wildcard'] else None
     stats = [('Bedste runde', f"GW{best['wildcard']}"), ('Ventet gevinst', f"{da(best['gain'], 0, sign=True)} point"),
              ('Chance for gevinst', f"{best['p_beat']*100:.0f} %")] if best else []
@@ -77,15 +80,21 @@ def now_html(now, chips):
             + ''.join(banner_html(*c) for c in chips)+'</div>')
 
 
-def chips_html(profile, event, planned):
-    """All chips as cards, half by half: used, planned, ready or new from GW20."""
-    parts = []
-    for title, cards in halves(profile, event, planned):
-        states = {state for _, state, _ in cards}
-        note = ('Hold, bank og gratis transfers fortsætter uændret. Kun chippene er nye.' if 'later' in states else
-                'Bruger du dem ikke i tide, mister du dem.' if states & {'ready', 'planned'} else 'Alle er brugt.')
-        parts.append(f'<div class="chip-half"><h3>{escape(title)}</h3><p>{escape(note)}</p>{cards_html(cards, title)}</div>')
-    return ''.join(parts)
+def show_chips(data, profile, event, report, found, picks):
+    """The old chips as cards, and good rounds for the ones from GW20 on."""
+    st.subheader('Dine chips', anchor=False)
+    for title, cards in halves(profile, event, (report or {}).get('chips', {})):
+        if not title.startswith('Fra') or not found:
+            states = {state for _, state, _ in cards}
+            note = 'Bruger du dem ikke i tide, mister du dem.' if states & {'ready', 'planned'} else 'Alle er brugt.'
+            st.html(f'<div class="chip-half"><h3>{escape(title)}</h3><p>{escape(note)}</p>{cards_html(cards, title)}</div>')
+            continue
+        first = max(event, chip_options.FIRST)
+        spent = [c for c in cards if c[0] not in found]
+        st.html(f'<div class="chip-half"><h3>{escape(title)}: gode muligheder</h3><p>Et udgangspunkt, ikke en fast plan. '
+                'Runderne bliver først sikre, når cupkampene er spillet, og FPL flytter ligakampene.</p>'
+                + season_html(picks, chip_options.special_rounds(data, first), first)+ideas_html(found, picks)
+                + (cards_html(spent, title) if spent else '')+'</div>')
 
 
 def moves(plan, names):
@@ -103,13 +112,15 @@ def moves(plan, names):
 def show(report, data, profile, advice, event):
     now, chips, ahead = order_ahead(report, advice)
     st.html(now_html(now, chips))
-    st.html(card_html(report))
+    found = chip_options.options(data, profile, event, report)
+    picks = chip_options.starting_point(found)
+    later = picks.get('wildcard', (0,))[0]
+    st.html(card_html(report, later if later > report['events'][-1] else None))
     st.html(pairs_html(ahead))
     count = len(report['plans'])
     if count > 1:
         st.caption(f'Navnene går igen i mindst {ceil(long_plan.OFTEN*count)} af {count} planer, uanset hvornår du bruger dit Wildcard. Parentesen viser hvornår.')
-    st.subheader('Dine chips', anchor=False)
-    st.html(chips_html(profile, event, report['chips']))
+    show_chips(data, profile, event, report, found, picks)
     st.subheader('Holdet runde for runde', anchor=False)
     until = max(map(int, report['squads']), default=None)
     st.caption((f'Til og med GW{until} er det planen fra Mit hold, medmindre du bruger dit Wildcard før. Runderne efter' if until else 'Runderne')
@@ -146,13 +157,11 @@ def show(report, data, profile, advice, event):
         st.markdown('\n'.join(moves(plan, names)))
 
 
-def facts(data, events):
-    after = [e['id'] for e in data['events'] if e['id'] >= events[0]]
-    odd = long_plan.odd_rounds(data['fixtures'], after, clubs=len(data['teams']))
-    double = (f"Kampprogrammet har nu runder, hvor nogle klubber spiller to gange eller slet ikke: {', '.join(f'GW{e}' for e in odd)}. Overvej dine chips der."
-              if odd else 'Free Hit og Triple Captain er oftest bedst, når nogle klubber spiller to gange eller slet ikke. Der er ingen af de runder i kampprogrammet endnu.')
-    return (('Free Hit, Bench Boost og Triple Captain', double),
+def facts():
+    return (('Hvornår bliver chiprunderne sikre?', 'Ligacuppens finalister er fundet i begyndelsen af februar og FA Cuppens semifinalister i begyndelsen af april. '
+             'Siden følger FPL’s kampprogram, så en runde bliver bekræftet her, når kampene er flyttet.'),
             ('Kun næste runde er et råd', 'Følg Mit hold uge for uge. Resten er en retning, som skal regnes om, når der kommer nyt.'),
+            ('Kun chippene er nye i GW20', 'Hold, bank og gratis transfers fortsætter uændret. Du får fire nye chips, som skal bruges senest i GW38.'),
             ('Skadede kommer med igen', 'Planen bruger FPL’s egne datoer. De flytter sig ofte, og modellen er stadig for forsigtig med spillere, der lige er vendt tilbage. '
              'Tror du mere på en af dem, så vælg spilleren under Skal være med.'))
 
@@ -235,6 +244,9 @@ def render():
             st.info('Planen starter ikke med rådet fra Mit hold, fordi du har fravalgt en af spillerne, eller fordi priserne er ændret. Følg Mit hold til næste runde.')
         show(report, data, profile, advice, events[0])
         st.subheader('Lav en ny plan', anchor=False)
+    else:
+        found = chip_options.options(data, profile, events[0])
+        show_chips(data, profile, events[0], None, found, chip_options.starting_point(found))
     settings(root, data, profile, advice, events, first=not report)
     st.subheader('Godt at vide', anchor=False)
-    st.html(pairs_html(facts(data, events)))
+    st.html(pairs_html(facts()))

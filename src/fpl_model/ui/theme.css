@@ -382,6 +382,37 @@ button.home-player:focus-visible { outline: 3px solid #f2dc7c; outline-offset: 1
 .chip-card:is(.is-used, .is-unknown) b { background: none; border: 2px solid #7b8c81; border-radius: 8px; color: #4a5c51; }
 .chip-card.is-used b { transform: rotate(-4deg); }
 
+/* Good rounds for the chips: the rest of the season as a line, and two or three possibilities per chip. */
+.season-line { display: grid; gap: .3rem; grid-template-columns: repeat(19, minmax(0, 1fr)); list-style: none; margin: .4rem 0 .6rem !important; padding: 0 !important; }
+.season-line li { align-items: center; background: #e3e9e2; border-radius: 10px; color: #4a5c51; display: flex; flex-direction: column; font-size: .92rem; gap: .2rem; justify-content: flex-end; margin: 0 !important; min-height: 104px; padding: .35rem .1rem; text-align: center; }
+.season-line b { font-weight: 800; }
+.season-line small { display: none; }
+.season-line .is-blank { box-shadow: inset 0 -6px 0 #d9822b; padding-bottom: .65rem; }
+.season-line .is-double { box-shadow: inset 0 -6px 0 #1f8a5b; padding-bottom: .65rem; }
+.season-line .has-chip { background: linear-gradient(160deg, var(--chip), var(--chip-dark)); color: #ffffff; }
+.season-line .chip-art { flex: 1 1 auto; max-width: 62px; min-height: 40px; width: 100%; }
+.season-key { color: var(--muted); display: flex; flex-wrap: wrap; font-size: .92rem; gap: .2rem 1.3rem; margin: 0 0 1rem !important; }
+.season-key span::before { border-radius: 3px; content: ""; display: inline-block; height: 7px; margin-right: .45rem; vertical-align: middle; width: 20px; }
+.season-key .is-blank::before { background: #d9822b; }
+.season-key .is-double::before { background: #1f8a5b; }
+.chip-ideas { display: grid; gap: .8rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chip-ideas + .chip-row { margin-top: .8rem !important; }
+.chip-idea { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; display: flex; flex-direction: column; overflow: hidden; }
+.chip-idea header { align-items: center; background: linear-gradient(105deg, var(--chip), var(--chip-dark)); color: #ffffff; column-gap: .9rem; display: grid; grid-template-columns: auto 1fr; padding: .7rem 1.1rem .7rem .8rem; }
+.chip-idea header .chip-art { grid-row: span 2; height: 72px; width: 72px; }
+.chip-idea header strong { align-self: end; font-size: 1.25rem; font-weight: 850; letter-spacing: -.025em; line-height: 1.15; }
+.chip-idea header small { align-self: start; color: #ffffff; font-size: .93rem; }
+.chip-idea ol { display: grid; list-style: none; margin: 0 !important; padding: .2rem 1.2rem !important; }
+.chip-idea li { align-items: baseline; border-bottom: 1px solid var(--line); column-gap: .6rem; display: grid; grid-template-columns: auto 1fr; margin: 0 !important; padding: .75rem 0; }
+.chip-idea li:last-child { border: 0; }
+.chip-idea li b { font-size: 1.05rem; font-weight: 800; }
+.chip-idea li.is-pick b { font-size: 1.4rem; letter-spacing: -.03em; }
+.chip-idea li i { color: var(--muted); font-size: .87rem; font-style: normal; font-weight: 700; justify-self: end; }
+.chip-idea li i:is(.sure-confirmed, .sure-likely, .sure-planned) { color: var(--accent); }
+.chip-idea li p { color: #3f5649; font-size: .97rem; grid-column: 1 / -1; line-height: 1.4; margin: .1rem 0 0; }
+.chip-idea footer, .chip-none { color: var(--muted); font-size: .88rem; line-height: 1.4; margin: auto 0 0; padding: .7rem 1.2rem .9rem; }
+.chip-idea footer { background: #f6f8f4; }
+
 .plan-now { display: grid; gap: .8rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: .4rem 0 .5rem; }
 .plan-tile { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; display: flex; flex-direction: column; justify-content: center; padding: 1rem 1.3rem; }
 .plan-tile strong { font-size: 1.2rem; font-weight: 850; letter-spacing: -.025em; }
@@ -410,6 +441,10 @@ button.home-player:focus-visible { outline: 3px solid #f2dc7c; outline-offset: 1
   .player-card dl { grid-template-columns: repeat(2, 1fr); }
   .doc-steps, .doc-pairs { grid-template-columns: 1fr; }
   .chip-row { gap: .6rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chip-ideas { grid-template-columns: 1fr; }
+  .season-line { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .season-line li { min-height: 44px; }
+  .season-line .has-chip { min-height: 78px; }
   .chip-card .chip-art { height: 82px; width: 82px; }
   .plan-now { grid-template-columns: 1fr; }
   .chip-banner.is-top { gap: .7rem; padding: .8rem 1rem .8rem .7rem; }
