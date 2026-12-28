@@ -781,8 +781,15 @@ def render(*, experimental_mode=False):
         excluded=st.multiselect('Udeluk fra forslag',sorted(pool,key=labels.get),format_func=labels.get)
         st.caption('Behold/udeluk gælder hele horisonten.')
         total=st.number_input('Maksimalt antal transfers i hele horisonten',min_value=0,max_value=60,value=4,step=1) if sequential else int(maximum)
+        assumptions,sensitivity=availability_controls(data,owned,events,labels,allow_sensitivity=sequential)
+        from fpl_model.ui.forecast_controls import standard_forecast_settings,render_experimental_forecast_controls
+        settings=(render_experimental_forecast_controls(data,events,labels,paths,LOCAL_ROOT)
+                  if experimental_mode else standard_forecast_settings(None if guest else LOCAL_ROOT))
         availability_policy='hold_current'
-        if len(events)>1:
+        learned=settings['evolution'] is not None and settings['evolution'].minutes_method=='model_v5'
+        if learned:
+            st.caption('Modellen har selv lært, hvor ofte skadede, tvivlsomme og karantæneramte spillere er tilbage i hver runde.')
+        elif len(events)>1:
             availability_policy=st.selectbox('Tilgængelighed i senere GWs',
                 ['hold_current','short_doubt_next_gw'],index=1,format_func=lambda x:
                 'Forsigtig: viderefør nuværende FPL-faktor' if x=='hold_current' else
@@ -791,10 +798,6 @@ def render(*, experimental_mode=False):
                 st.warning(f'Planlægningsantagelse: status d + 75% bevares i GW{events[0]}, men får faktor 1 fra GW{events[1]}. '
                            'Det er ikke en verificeret raskmelding eller 100% startchance. Andre skade-/karantæneflag ændres ikke. '
                            'Sammenhold med den forsigtige indstilling før transfers.')
-        assumptions,sensitivity=availability_controls(data,owned,events,labels,allow_sensitivity=sequential)
-        from fpl_model.ui.forecast_controls import standard_forecast_settings,render_experimental_forecast_controls
-        settings=(render_experimental_forecast_controls(data,events,labels,paths,LOCAL_ROOT)
-                  if experimental_mode else standard_forecast_settings(None if guest else LOCAL_ROOT))
         market=None
         if settings['blend_odds']:
             from fpl_model.market_blend import latest_market

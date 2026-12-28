@@ -15,13 +15,22 @@ EXPERIMENTS = [
     dict(name='Model v4', version='component_v4', status='Bruges',
          changes='Spilletid, mål, assists og bonus lært af fire sæsoner. Pris og ejerskab tæller med. Pointfordelingen regnes ud uden lodtrækning.',
          result='Bedre prognoser end v3 i 30 af 35 runder af 2025/26, som den ikke havde set, og i 11 af 13 runder i denne sæson. '
-                'Transferråd: 60 point mere end v3, men det er ikke sikkert, og 95 mere end simpel form. Kontrolleres mod v3 på GW17–20.',
+                'Transferråd: 60 point mere end v3, men det er ikke sikkert. Cirka 100 mere end simpel form. Kontrolleres mod v3 på GW17–20.',
          note='model_v4.md'),
     dict(name='Model v4 med odds', version='component_v4_odds', status='Tilvalg',
          changes='Holdenes forventede mål er halvt modellens og halvt bookmakernes. Resten er som i v4.',
-         result='Den bedste prognose i testen: bedre end v4 uden odds i 26 af 35 runder af 2025/26. '
-                'Transferråd: +8 point, som kan være held. Vælges på Mit hold.',
+         result='Bedre prognoser end v4 uden odds i 26 af 35 runder af 2025/26. '
+                'Transferråd: 8 og 20 point mere i to test, som kan være held. Vælges på Mit hold.',
          note='model_v4.md'),
+    dict(name='Model v5', version='component_v5', status='Afprøves',
+         changes='Som v4, men spilletiden er lært af kampene og FPL’s skadesstatus på én gang, også for de næste runder.',
+         result='Bedre prognoser end v4 i 35 af 35 runder af 2025/26 og 13 af 13 i denne sæson, især for spillere, der vender tilbage. '
+                'Men transferrådene gav 16 point færre end v4, så v4 beholder pladsen. Afgøres på GW18–21.',
+         note='model_v5.md'),
+    dict(name='Model v5 med odds', version='component_v5_odds', status='Afprøves',
+         changes='Holdenes forventede mål er halvt modellens og halvt bookmakernes. Resten er som i v5.',
+         result='Den bedste prognose i testen, men transferrådene gav 46 point færre end v4 med odds. Det kan være held. Afgøres på GW18–21.',
+         note='model_v5.md'),
     dict(name='Målscorer-odds', version='scorer_odds', status='Afprøves',
          changes='Ingenting endnu. Odds på mål og assists gemmes før hver deadline fra GW17.',
          result='Afgøres efter GW28 efter regler, der er skrevet ned på forhånd. I den første kamp var de næsten enige med v4.',

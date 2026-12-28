@@ -14,6 +14,8 @@ _VARIANTS = {
     'component_shared_goals_v1': 'Forsøg med fælles holdmål',
     'component_minutes_v2': 'Minutmodel v2 (første udgave)',
     'component_minutes_v2_1': 'Minutmodel v2.1',
+    'component_v5': 'Model v5',
+    'component_v5_odds': 'Model v5 med odds',
     'component_v4': 'Model v4',
     'component_v4_odds': 'Model v4 med odds',
     'component_v3': 'Model v3',
@@ -53,7 +55,7 @@ def _decimal(value, places=3):
 def render():
     config = BaselineConfig()
     standard = model_version(config)
-    st.caption(f'Først det nye i v4, som giver rådene. Afsnit 1–5 er den tidligere model, `{standard}`, som v3 og v4 er bygget på. '
+    st.caption(f'Først det nye i v4, som giver rådene, og i v5, som er på prøve. Afsnit 1–5 er den tidligere model, `{standard}`, som v3 og v4 er bygget på. '
                'Den gemmes stadig hver runde som sammenligning.')
     for key, area in (('transfer_result', 'Justér'), ('lab_transfer_result', 'Transferlaboratorium')):
         report = st.session_state.get(key)
@@ -80,6 +82,16 @@ def render():
         st.markdown('Scenarierne til hele holdet trækkes stadig, så holdkammerater deler clean sheet. Men værdierne aflæses i den '
                     'udregnede fordeling, så gennemsnittet er uden tilfældig støj.')
         st.caption('Se notes/model_v4.md for træning, test og det, der blev prøvet uden gevinst.')
+
+    with st.expander('Det nye i model v5 (på prøve): spilletid'):
+        st.markdown('v5 er v4 med én ny del. Chancerne for at starte ($p_S$), blive skiftet ind ($p_B$) og spille hele kampen læres af '
+                    'kamphistorikken $h$ og FPL’s status $s$ på samme tid. I v4 blev status ganget på bagefter:')
+        st.latex(r'\text{v4: } p=\widehat p(h)\cdot \text{FPL-chance}(s)\qquad \text{v5: } p=\widehat p_k(h,s),\quad k=\text{runder frem}.')
+        st.markdown('$s$ er FPL’s chance, om spilleren er skadet eller i karantæne, nyhedens alder, datoen for tilbagekomst i forhold til kampen, '
+                    'hvor fast spilleren var før fraværet, og om rivalerne til pladsen er klar. Der er egne modeller for $k=0,1,2,3$ og én '
+                    'fælles for $k=4$–$9$. Regnemåden er som i v4: gennemsnittet af en logistisk regression og 250 små beslutningstræer.')
+        st.markdown('En manuel skadesantagelse ganges på chancen, hvis spilleren var meldt klar i dag.')
+        st.caption('Se notes/model_v5.md for træning og test.')
 
     with st.expander('1 · Data og informationssæt', expanded=False):
         st.markdown('**Datakilder:** Officiel FPL API leverer '

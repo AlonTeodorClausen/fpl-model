@@ -105,6 +105,8 @@ På samme rækker har simpelt gennemsnit RMSE 2,092 og den tidligere model 2,050
 
 På udviklingssæsonerne holdt 85–102 % af v4's lovede gevinst, så "cirka 90 %" er et rimeligt tal.
 
+**Rettet 28. december:** testen kendte ikke skaderne. Med FPL's status, som i appen, holder cirka 80 % ([model_v5.md](model_v5.md)).
+
 ## Hvad betyder det?
 
 - **Forbedringen er sikker, men ikke stor.** Fejlen på hele pointfordelingen er 1,3 % mindre for faste spillere og 1,4 % mindre for alle. Med odds er den 1,9 % mindre end v3 uden odds.

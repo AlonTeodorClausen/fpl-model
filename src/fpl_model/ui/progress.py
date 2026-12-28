@@ -7,7 +7,7 @@ import streamlit as st
 
 from fpl_model.chips import LABELS
 from fpl_model.my_team import load_profile
-from fpl_model.saved_reports import ADVICE_MODEL, ODDS_MODEL, model_label
+from fpl_model.saved_reports import ADVICE_MODEL, CANDIDATE_EVENTS, CANDIDATE_MODEL, ODDS_MODEL, model_label
 from fpl_model.season_progress import duel, latest_history, model_record, past_seasons, scored_reviews, season_rows
 from fpl_model.ui.charts import COMMA, GREEN, GREY, INK, MUTED, rounds_axis, show, tips
 from fpl_model.ui.presentation import da
@@ -111,7 +111,7 @@ def error_chart(record):
             .encode(tooltip=tips(('name', 'Prognose'), ('shown', 'Fejl pr. spiller'), ('made_by', 'Beregnet af'))))
 
 
-def duel_html(rows, new='Model v4', old='Model v3'):
+def duel_html(rows, new, old):
     cells = ''
     for r in rows:
         if r['new'] is None:
@@ -122,6 +122,14 @@ def duel_html(rows, new='Model v4', old='Model v3'):
             detail = f"Fejl {da(r['new'], 3)} mod {da(r['old'], 3)}"
         cells += f'<li class="duel{css}"><span>GW{r["event"]}</span><strong>{state}</strong><small>{detail}</small></li>'
     return f'<ol class="duel-row">{cells}</ol>'
+
+
+def show_duel(rows, new, old, text):
+    done = [r for r in rows if r['new'] is not None]
+    st.subheader(f"Model {new} mod {old}, GW{rows[0]['event']}–{rows[-1]['event']}", anchor=False)
+    st.caption(text + (f"{new} er foran i {sum(r['new'] < r['old'] for r in done)} af {len(done)} runder. " if done else '')
+               + f"Dommen falder efter GW{rows[-1]['event']}.")
+    st.html(duel_html(rows, f'Model {new}', f'Model {old}'))
 
 
 def card(title, text, key):
@@ -174,13 +182,9 @@ def show_model(best):
             st.caption(f'{_span(earlier)} er beregnet med en tidligere model. '
                        + (f"GW{worst['event']} alene gav {points(worst['gain'], sign=True)}, og så få runder kan ikke afgøre, om rådene er gode. " if advised else '')
                        + 'Runder uden en gemt prognose er ikke med.')
-    rows = duel(best)
-    done = [r for r in rows if r['new'] is not None]
-    st.subheader(f"Model v4 mod v3, GW{rows[0]['event']}–{rows[-1]['event']}", anchor=False)
-    st.caption('Runderne blev valgt på forhånd, så ingen kan vælge dem, der passer bedst. '
-               + (f"v4 er foran i {sum(r['new'] < r['old'] for r in done)} af {len(done)} runder. " if done else '')
-               + f"Dommen falder efter GW{rows[-1]['event']}.")
-    st.html(duel_html(rows))
+    show_duel(duel(best), 'v4', 'v3', 'Runderne blev valgt på forhånd, så ingen kan vælge dem, der passer bedst. ')
+    show_duel(duel(best, CANDIDATE_EVENTS, model=CANDIDATE_MODEL, against=ADVICE_MODEL), 'v5', 'v4',
+              'v5 er på prøve: den kender skaderne bedre, men giver ikke rådene. ')
     if any(model == ODDS_MODEL for _, model in best):
         rows = duel(best, model=ODDS_MODEL, against=ADVICE_MODEL)
         done = [r for r in rows if r['new'] is not None]

@@ -82,8 +82,8 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
     from fpl_model.attacking_odds import variant_version
     variant_version(odds_scope)
     if market is not None:
-        from fpl_model.model_evolution import model_v3, model_v4
-        if evolution not in (model_v3(),model_v4()) or odds is not None:raise ValueError('The odds blend builds on model v3 and v4 only')
+        from fpl_model.model_evolution import model_v3, model_v4, model_v5
+        if evolution not in (model_v3(),model_v4(),model_v5()) or odds is not None:raise ValueError('The odds blend builds on model v3, v4 and v5 only')
     if assist_config is not None and any(x is not None for x in (evolution,set_piece_config,bonus_config,season_prior_config)):
         raise ValueError('Assist correction is an isolated experiment')
     if season_prior_config is not None and any(x is not None for x in (evolution,set_piece_config,bonus_config)):
@@ -107,7 +107,9 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
     if not 1 <= len(events) <= MAX_ROUNDS or events != list(range(events[0], events[0]+len(events))):
         raise ValueError(f'Vælg 1–{MAX_ROUNDS} sammenhængende gameweeks.')
     origin = utc(origin_at)
-    from fpl_model.availability import validate_assumptions, resolve_horizon_availability
+    from fpl_model.availability import LEARNED, validate_assumptions, resolve_horizon_availability
+    if evolution and evolution.minutes_method=='model_v5':
+        availability_policy=LEARNED  # v5 has learned what the status means for each round, so no rule is laid on top
     availability=validate_assumptions(availability,{p['id'] for p in data['players']},events,origin)
     resolved,derived=resolve_horizon_availability(data['players'],events,availability,origin,availability_policy,data['fixtures'])
     if utc(data['as_of_at']) > origin:
@@ -124,7 +126,7 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
     code_root = Path(__file__).parent
     files = ['transfer_planner.py','models/baseline.py','simulation.py','scoring.py',
              'history_coverage.py','attacking_odds.py','diagnostics.py','defensive_odds.py','odds_api_markets.py','availability.py','model_evolution.py','role_minutes.py','set_piece_roles.py','conditional_bonus.py','season_priors.py','assist_correction.py','minutes_v2.py','minutes_v3.py','minutes_v3.json','team_strength.py','market_blend.py',
-             'model_v4.py','model_v4.npz','player_signals.py','exact_points.py','learners.py']
+             'model_v4.py','model_v4.npz','model_v5.py','model_v5.npz','player_signals.py','status_signals.py','exact_points.py','learners.py']
     code = {name: hashlib.sha256((code_root/name).read_bytes()).hexdigest() for name in files}
     key = hashlib.sha256(_json(dict(data=data, events=events, config=asdict(config), origin=origin.isoformat(),
                                    draws=draws, seed=seed, odds=odds, market=market, code=code, availability=availability,
@@ -159,7 +161,7 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
         metadata['role_assumptions']=role_assumptions
         metadata['limitations']=['Independent minutes: no coherent team XI. Injury/return assumptions are not calibrated.',
             'Bonus still marginal. Own goals omitted.' if evolution.shared_goals else
-            'Players with an incomplete record use model v3. Goals are not shared between team-mates.' if evolution.minutes_method=='model_v4' else
+            'Players with an incomplete record use model v3. Goals are not shared between team-mates.' if evolution.minutes_method in ('model_v4','model_v5') else
             'Only playing time changes; per-minute event rates and scoring unchanged. Incomplete history retains baseline.']
     if market is not None:
         from fpl_model.market_blend import SUFFIX
@@ -186,7 +188,9 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
         metadata['base_model_version']=metadata['model_version']
         metadata['model_version']+='__manual_availability_v1'
         metadata['availability_policy']='explicit_gw_overrides_else_current_factor'
-    if availability_policy!='hold_current':
+    if availability_policy==LEARNED:
+        metadata['availability_policy']=LEARNED
+    elif availability_policy!='hold_current':
         metadata.setdefault('base_model_version',metadata['model_version'])
         metadata['model_version']+='__short_doubt_scenario_v1' if availability_policy=='short_doubt_next_gw' else '__return_dates_v1'
         metadata['availability_policy']=availability_policy
@@ -228,6 +232,7 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
                                   and row['team_id'] in (f['team_h'],f['team_a'])]
             row['availability_assumption']=next((r['reason'] for r in resolved
                 if r['event']==event and r['player_id']==row['player_id']),
+                'Modellens eget skøn ud fra FPLs status og tidligere sæsoner.' if availability_policy==LEARNED else
                 'Aktuel officiel faktor videreført; fremtidig tilgængelighed er ikke verificeret.' if event!=events[0]
                 else 'Aktuel officiel faktor til næste GW.')
         bundle['rows'][event] = rows

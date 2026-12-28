@@ -121,7 +121,7 @@ def test_why_is_short_and_uses_saved_numbers():
     lines = home.why(data, plan, decision, chips=['Chips'])
     assert len(lines) == 3
     assert '4,3 point på 80 minutter' in lines[0] and '1,1 point på 17 minutter' in lines[0]
-    assert lines[1] == 'Chips' and '67 %' in lines[2] and '−11 og +23' in lines[2] and '90 %' in lines[2]
+    assert lines[1] == 'Chips' and '67 %' in lines[2] and '−11 og +23' in lines[2] and '80 %' in lines[2]
     waiting = home.why(data, plan, dict(decision, count=0, out=[], **{'in': []}))
     assert 'bedre end at gemme den' in waiting[0] and 'i GW18' in waiting[0]
 
@@ -162,7 +162,7 @@ def test_chip_plan_leads_the_card_and_replaces_the_transfer_only_claim():
     card = home.card_html(decision, names=lambda ids: ['X'], captain='C', last_event=20, days_left='', deadline='', chip='bench_boost')
     assert 'home-chip">Brug Bench Boost' in card and 'kun bruges én gang' in card
     lines = home.why(data, plan, decision, chips=['A'])
-    assert lines[1] == 'A' and len(lines) == 3 and '90 %' not in lines[2]
+    assert lines[1] == 'A' and len(lines) == 3 and '80 %' not in lines[2]
     rebuilt = home.card_html(dict(decision, count=11), names=lambda ids: ['X'], captain='C', last_event=20, days_left='', deadline='', chip='free_hit')
     assert '<h1>Brug Free Hit</h1>' in rebuilt and 'Sælg' not in rebuilt
 

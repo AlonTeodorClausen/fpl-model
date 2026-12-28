@@ -69,8 +69,17 @@ def test_record_counts_the_last_forecast_before_the_deadline_for_each_model(tmp_
     assert [r['model'] for r in model_record(best)] == [NEW]
     assert duel(best)[0] == dict(event=17, new=.6, old=.65)
     assert duel(best, model=PREVIOUS, against=OLD)[0] == dict(event=17, new=.65, old=.7)
-    html = progress.duel_html(duel(best))
+    html = progress.duel_html(duel(best), 'Model v4', 'Model v3')
     assert html.count('Model v4 bedst') == 1 and html.count('Ikke afgjort') == 3 and '0,600 mod 0,650' in html
+
+
+def test_the_model_on_trial_is_scored_but_never_counted_as_the_advice(tmp_path):
+    for name, model, crps in (('a', NEW, .6), ('b', 'component_v5', .5)):
+        review(tmp_path, name, 18, model, '2026-12-26T09:00:00Z', crps=crps)
+    review(tmp_path, 'c', 19, 'component_v5', '2026-12-26T09:00:00Z')
+    best = scored_reviews(tmp_path)
+    assert [r['model'] for r in model_record(best)] == [NEW]
+    assert duel(best, (18, 19), model='component_v5', against=NEW) == [dict(event=18, new=.5, old=.6), dict(event=19, new=None, old=None)]
 
 
 def test_error_chart_leaves_rounds_without_a_forecast_open():
@@ -98,7 +107,7 @@ def test_page_shows_season_and_record(monkeypatch, tmp_path):
     assert not app.exception
     assert 'Top 18 % efter 2 runder' in markup(app) and '+10 point' in markup(app) and 'din bedste sæson' in markup(app)
     assert [s.value for s in app.subheader] == ['Placering', 'Point mod gennemsnittet', 'Sæson for sæson', 'Prognosens fejl pr. spiller',
-                                               'Hvad rådene gav', 'Model v4 mod v3, GW17–20']
+                                               'Hvad rådene gav', 'Model v4 mod v3, GW17–20', 'Model v5 mod v4, GW18–21']
     assert any(c.value.startswith('−26 point i GW6') for c in app.caption)
     assert len(app.dataframe[0].value) == 2
 
@@ -107,5 +116,5 @@ def test_page_without_data_says_so(monkeypatch, tmp_path):
     setup(monkeypatch, tmp_path)
     app = open_progress()
     assert not app.exception
-    assert 'Ingen runder endnu' in markup(app) and markup(app).count('Ikke afgjort') == 4
+    assert 'Ingen runder endnu' in markup(app) and markup(app).count('Ikke afgjort') == 8
     assert not app.dataframe

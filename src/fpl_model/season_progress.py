@@ -10,8 +10,8 @@ from pathlib import Path
 from fpl_model.forecast_review import STANDARD_MODEL, model_family
 from fpl_model.label_contracts import utc
 from fpl_model.public_economy import CHIP_NAMES
-from fpl_model.saved_reports import (ADVICE_MODEL, ASSESSMENT_EVENTS, HOME_MODELS, ODDS_MODEL, PREVIOUS_MODEL,
-                                     PREVIOUS_ODDS_MODEL)
+from fpl_model.saved_reports import (ADVICE_MODEL, ASSESSMENT_EVENTS, ODDS_MODEL, PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL,
+                                     SCORED_MODELS)
 
 
 def latest_history(raw_root, entry_id=None):
@@ -71,7 +71,7 @@ def scored_reviews(root):
         family = model_family(review.get('model_version')) or STANDARD_MODEL
         plans = {int(w['event']): w for w in ((review.get('team_comparison') or {}).get('per_gw') or [])}
         made, deadline = review.get('forecast_origin_at'), review.get('deadline_at')
-        if family not in HOME_MODELS or not made or not deadline or utc(made) >= utc(deadline):
+        if family not in SCORED_MODELS or not made or not deadline or utc(made) >= utc(deadline):
             continue  # made before its first round, so also before every later one
         for event, result in (review.get('events') or {}).items():
             model, reference = (result or {}).get('model') or {}, (result or {}).get('reference') or {}
@@ -92,7 +92,7 @@ def scored_reviews(root):
 def model_record(best):
     """One row per round for the model that gave the advice: the current one where it has a score."""
     order = (ADVICE_MODEL, PREVIOUS_MODEL, STANDARD_MODEL, ODDS_MODEL, PREVIOUS_ODDS_MODEL)
-    return [next(best[e, m] for m in order if (e, m) in best) for e in sorted({event for event, _ in best})]
+    return [next(best[e, m] for m in order if (e, m) in best) for e in sorted({event for event, model in best if model in order})]
 
 
 def duel(best, events=ASSESSMENT_EVENTS, *, model=ADVICE_MODEL, against=PREVIOUS_MODEL):
