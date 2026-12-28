@@ -14,7 +14,6 @@ from fpl_model.availability import resolve_horizon_availability, return_date
 from fpl_model.my_team import save_profile
 from fpl_model.optimizer.transfer_sequences import MAX_ROUNDS, optimize_sequence
 from fpl_model.saved_reports import counting_reports, saved_reports
-from fpl_model.ui.long_plan import chip_rows
 from test_chips import context, ready_profile
 from test_my_team_app import setup
 from test_transfer_planner import bundle
@@ -187,17 +186,6 @@ def test_the_direction_keeps_names_from_most_plans_and_skips_short_stays_and_the
     assert long_plan.direction(report)[1] == [dict(player_id=2, plans=3, first=20, last=21, back=True)]
 
 
-def test_the_chip_overview_says_what_is_used_and_what_expires():
-    profile = ready_profile()
-    first = profile['chip_inventory']['halves']['first']
-    for name, event in (('wildcard', 3), ('triple_captain', 7), ('bench_boost', 17)):
-        first[name].update(status='used', used_event=event)
-    before, after = chip_rows(profile, 18)
-    assert before == ('Til og med GW19', 'Du har Free Hit tilbage. Skal bruges senest i GW19, ellers mister du det. '
-                      'Du har brugt Wildcard i GW3, Triple Captain i GW7 og Bench Boost i GW17.')
-    assert 'fire nye' in after[1] and [title for title, _ in chip_rows(profile, 20)] == ['Fra GW20 til GW38']
-
-
 def test_rounds_with_two_games_or_none_are_found():
     game = lambda e, a, b: dict(event=e, team_h=a, team_a=b)
     fixtures = [game(20, 1, 2), game(20, 3, 4), game(21, 1, 2), game(22, 1, 2), game(22, 3, 4), game(22, 1, 3)]
@@ -226,6 +214,7 @@ def test_the_page_calculates_only_on_request_and_never_replaces_the_advice(monke
     app.run(timeout=30)
     assert calls == ['prognose']                       # opening the page again only reads the saved plan
     assert 'Dine chips' in [s.value for s in app.subheader] and not app.warning
+    assert html.count('<li class="chip-card') == 8
     # New advice on Mit hold: the page says that the plan is out of date and calculates only when asked.
     first = saved['plans'][0]['steps'][0]
     new = dict(created_at='2026-12-29T09:00:00Z', event=first['event'], last_event=first['event'], text='sælg A, køb B, anfører C',

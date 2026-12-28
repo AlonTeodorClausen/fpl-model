@@ -11,12 +11,13 @@ from math import ceil
 import streamlit as st
 
 from fpl_model import long_plan
-from fpl_model.chips import CHIPS, LABELS, normalize_chip_inventory
+from fpl_model.chips import LABELS, REBUILDS
 from fpl_model.io import SnapshotError
 from fpl_model.label_contracts import utc
 from fpl_model.my_team import load_profile
 from fpl_model.preferences import use_odds
 from fpl_model.saved_reports import advice_row, same_team
+from fpl_model.ui.chip_art import EFFECT, art_html, banner_html, cards_html, halves, round_label
 from fpl_model.ui.decision_summary import sequence_decision
 from fpl_model.ui.documentation import pairs_html
 from fpl_model.ui.home import POSITION, _empty, _join, advice_text, by_event, official_data, show_squad
@@ -45,13 +46,15 @@ def card_html(report):
     best = long_plan.plan_for(report, report['best_wildcard']) if report['best_wildcard'] else None
     stats = [('Bedste runde', f"GW{best['wildcard']}"), ('Ventet gevinst', f"{da(best['gain'], 0, sign=True)} point"),
              ('Chance for gevinst', f"{best['p_beat']*100:.0f} %")] if best else []
-    return (f'<section class="home-card" aria-label="Lang plan"><div class="home-when"><span>GW{report["events"][0]}–{report["events"][-1]}</span>'
-            f'<span>Regnet {escape(friendly_time(report["created_at"]))}</span></div><h1>{escape(heading)}</h1><dl>'
+    # Purple when the plan is to use it; otherwise the usual green, with the drawing beside the answer.
+    css = '' if best is None else ' chip-play chip-wildcard' if report['use_wildcard'] else ' has-art chip-wildcard'
+    return (f'<section class="home-card{css}" aria-label="Lang plan"><div class="home-when"><span>GW{report["events"][0]}–{report["events"][-1]}</span>'
+            f'<span>Regnet {escape(friendly_time(report["created_at"]))}</span></div>{art_html() if best else ""}<h1>{escape(heading)}</h1><dl>'
             + ''.join(f'<div><dt>{k}</dt><dd>{v}</dd></div>' for k, v in stats)+f'</dl><p class="home-note">{escape(text)}</p></section>')
 
 
 def order_ahead(report, advice):
-    """What to do now and the chips that are planned; then who to build towards."""
+    """(what to do now, the chips that are planned, who to build towards)."""
     first, near = report['events'][0], report['events'][:long_plan.NEAR]
     names = {r['player_id']: r['name'] for r in by_event(report['players_by_event'], first)}
     if advice:
@@ -59,34 +62,30 @@ def order_ahead(report, advice):
         now = f"{advice['text'][0].upper()+advice['text'][1:]}. Det er rådet fra Mit hold."
     else:
         now = 'Rådet kommer på Mit hold, når deadline nærmer sig. Vent med at handle til da.'
-    rows = [(f'Nu · GW{first}', now)]
-    for event, chip in report['chips'].items():
-        if chip == 'free_hit' and int(event) > first:
-            rows.append((f'GW{event} · Brug Free Hit', ('Bagefter udløber det. ' if int(event) in (19, 38) else '')
-                         + 'Du får et nyt hold i én runde, og så får du dit eget tilbage.'))
-        elif int(event) > first:
-            rows.append((f'GW{event} · Brug {LABELS[chip]}', 'Det er planlagt på Mit hold.'))
+    chips = [(chip, f'GW{event} · Brug {LABELS[chip]}', EFFECT[chip]+(f' Chippen udløber efter GW{event}.' if int(event) in (19, 38) else ''))
+             for event, chip in report['chips'].items() if int(event) > first]
     when = lambda r: f"GW{r['first']}" if r['first'] == r['last'] else f"GW{r['first']}–{r['last']}"
     line = lambda found: ', '.join(f"{names[r['player_id']]} ({when(r)}{', men købes tilbage senere' if r['back'] else ''})" for r in found) or 'Ingen går igen i de fleste planer. Vent med at lægge dig fast.'
     bought, sold = long_plan.direction(report)
     until = f'til og med GW{near[-1]}'
-    return rows, [(f'Byg hen imod, {until}', line(bought)), (f'På vej ud, {until}', line(sold))]
+    return (f'Nu · GW{first}', now), chips, [(f'Byg hen imod, {until}', line(bought)), (f'På vej ud, {until}', line(sold))]
 
 
-def chip_rows(profile, event):
-    """Which chips are used and left, half by half."""
-    halves = normalize_chip_inventory(profile)['halves']
-    rows = []
-    for key, last, title in (('first', 19, 'Til og med GW19'), ('second', 38, 'Fra GW20 til GW38')):
-        if last < event:
-            continue
-        left = [LABELS[c] for c in CHIPS if halves[key][c]['status'] == 'available']
-        used = [f"{LABELS[c]}"+(f" i GW{halves[key][c]['used_event']}" if halves[key][c].get('used_event') else '') for c in CHIPS if halves[key][c]['status'] == 'used']
-        text = f"Du har {_join(left)} tilbage. Skal bruges senest i GW{last}, ellers mister du {'det' if len(left) == 1 else 'dem'}." if left else 'Alle chips er brugt.'
-        if len(left) == len(CHIPS) and event <= 19 < last:
-            text = f'Du får fire nye: {_join(left)}. De skal bruges senest i GW{last}. Hold, bank og gratis transfers fortsætter uændret.'
-        rows.append((title, text+(f' Du har brugt {_join(used)}.' if used and left else '')))
-    return rows
+def now_html(now, chips):
+    """What to do now, and beside it each chip that is planned."""
+    return (f'<div class="plan-now"><div class="plan-tile"><strong>{escape(now[0])}</strong><p>{escape(now[1])}</p></div>'
+            + ''.join(banner_html(*c) for c in chips)+'</div>')
+
+
+def chips_html(profile, event, planned):
+    """All chips as cards, half by half: used, planned, ready or new from GW20."""
+    parts = []
+    for title, cards in halves(profile, event, planned):
+        states = {state for _, state, _ in cards}
+        note = ('Hold, bank og gratis transfers fortsætter uændret. Kun chippene er nye.' if 'later' in states else
+                'Bruger du dem ikke i tide, mister du dem.' if states & {'ready', 'planned'} else 'Alle er brugt.')
+        parts.append(f'<div class="chip-half"><h3>{escape(title)}</h3><p>{escape(note)}</p>{cards_html(cards, title)}</div>')
+    return ''.join(parts)
 
 
 def moves(plan, names):
@@ -102,15 +101,15 @@ def moves(plan, names):
 
 
 def show(report, data, profile, advice, event):
-    now, ahead = order_ahead(report, advice)
-    st.html(pairs_html(now))
+    now, chips, ahead = order_ahead(report, advice)
+    st.html(now_html(now, chips))
     st.html(card_html(report))
     st.html(pairs_html(ahead))
     count = len(report['plans'])
     if count > 1:
         st.caption(f'Navnene går igen i mindst {ceil(long_plan.OFTEN*count)} af {count} planer, uanset hvornår du bruger dit Wildcard. Parentesen viser hvornår.')
     st.subheader('Dine chips', anchor=False)
-    st.html(pairs_html(chip_rows(profile, event)))
+    st.html(chips_html(profile, event, report['chips']))
     st.subheader('Holdet runde for runde', anchor=False)
     until = max(map(int, report['squads']), default=None)
     st.caption((f'Til og med GW{until} er det planen fra Mit hold, medmindre du bruger dit Wildcard før. Runderne efter' if until else 'Runderne')
@@ -129,19 +128,19 @@ def show(report, data, profile, advice, event):
     plan = report['plans'][position]
     weeks = report['events']
     start = plan['wildcard'] or (20 if 20 in weeks else weeks[0])
-    chips = {s['event']: LABELS[s['chip']] for s in plan['steps'] if s.get('chip')}
-    shown = st.segmented_control('Runde', weeks, default=start, format_func=lambda e: f'GW{e}'+(f' · {chips[e]}' if e in chips else ''), required=True,
+    used = {s['event']: s['chip'] for s in plan['steps'] if s.get('chip')}
+    shown = st.segmented_control('Runde', weeks, default=start, format_func=lambda e: round_label(e, used.get(e)), required=True,
                                  key=f"long_week_{report['created_at']}_{position}", label_visibility='collapsed')
     step = next(s for s in plan['steps'] if s['event'] == shown)
-    if step.get('chip') == 'free_hit':
-        st.caption('Free Hit: holdet her gælder kun denne runde. Bagefter får du dit eget tilbage.')
-    elif step.get('chip') == 'wildcard':
-        st.caption(f"Wildcard: {step['count']} nye spillere uden pointfradrag. £{da(step['bank_after']/10)}m i banken bagefter.")
+    text = (f"{step['count']} nye spillere uden pointfradrag. £{da(step['bank_after']/10)}m i banken bagefter."
+            if step.get('chip') == 'wildcard' else None)
+    if step.get('chip') in REBUILDS:
+        pass  # the banner on the pitch says it
     elif step['in']:
         st.caption(f"I denne plan: sælg {_join(names[i] for i in step['out'])}, køb {_join(names[i] for i in step['in'])}.")
     else:
         st.caption('Ingen transfer planlagt i denne runde.')
-    show_squad(data, report['players_by_event'], weeks, shown, by_event(plan['lineups'], shown), chip=step.get('chip'),
+    show_squad(data, report['players_by_event'], weeks, shown, by_event(plan['lineups'], shown), chip=step.get('chip'), chip_text=text,
                new=() if step.get('chip') == 'free_hit' else step['in'])
     with st.expander('Alle skift i planen'):
         st.markdown('\n'.join(moves(plan, names)))

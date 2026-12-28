@@ -228,7 +228,6 @@ div[data-baseweb="select"] > div, [data-testid="stNumberInput"] input,
 .home-card dt { color: #b9dcc5; font-size: .84rem; font-weight: 500; }
 .home-card dd { color: #ffffff; font-size: clamp(1.15rem, 2.3vw, 1.5rem); font-weight: 800; letter-spacing: -.02em; margin: .15rem 0 0 !important; padding: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-chip { display: inline-block; background: #f2dc7c; color: #22301c; border-radius: 99px; font-size: 1.05rem; font-weight: 800; margin: -.5rem 0 1.3rem; padding: .3rem 1rem; }
-.home-boost { background: #f2dc7c; color: #22301c; font-size: .9rem; font-weight: 700; padding: .5rem 1rem; text-align: center; }
 .home-note { background: #ffffff1a; border-radius: 11px; color: #ffffff; font-size: .95rem; margin: 1.3rem 0 0; padding: .65rem .9rem; }
 .home-empty p { color: #dceee0; font-size: 1.05rem; line-height: 1.5; margin: 0; max-width: 60ch; }
 .home-empty h1 { margin-bottom: .6rem !important; }
@@ -330,6 +329,79 @@ button.home-player:focus-visible { outline: 3px solid #f2dc7c; outline-offset: 1
 .doc-status.is-bruges { background: var(--accent); color: #ffffff; }
 .doc-status.is-sammenligning, .doc-status.is-tilvalg { background: #d3ebdb; color: #175a3d; }
 
+/* Chips. Each has its own drawing (chip_art.py) and colours: on its card, on the banner and on the pitch in its round. */
+.chip-wildcard { --chip-dark: #2c1546; --chip: #6d3aa0; --chip-glow: #d3adff; }
+.chip-free_hit { --chip-dark: #08304d; --chip: #0f6491; --chip-glow: #7be4ff; }
+.chip-triple_captain { --chip-dark: #452902; --chip: #835505; --chip-glow: #ffd23e; }
+.chip-bench_boost { --chip-dark: #5a1b0d; --chip: #a33a19; --chip-glow: #ffb38a; }
+.chip-art { background: var(--chip-art) center/contain no-repeat; display: block; flex: none; }
+
+.chip-banner { align-items: center; background: radial-gradient(circle at 12% 0, var(--chip), transparent 60%), linear-gradient(105deg, var(--chip), var(--chip-dark)); border-radius: 20px; color: #ffffff; display: flex; gap: 1rem; overflow: hidden; padding: .8rem 1.2rem .8rem .9rem; position: relative; }
+.chip-banner .chip-art { height: 84px; width: 84px; }
+.chip-banner strong { display: block; font-size: 1.2rem; font-weight: 850; letter-spacing: -.025em; line-height: 1.15; }
+.chip-banner p { color: #ffffff; font-size: .97rem; line-height: 1.4; margin: .25rem 0 0; }
+.chip-banner.is-top { border-radius: 22px 22px 0 0; padding: 1rem 1.6rem 1rem 1.2rem; }
+.chip-banner.is-top .chip-art { height: clamp(84px, 11vw, 124px); margin: -.4rem 0; width: clamp(84px, 11vw, 124px); }
+.chip-banner.is-top strong { font-size: clamp(1.35rem, 3vw, 2.1rem); }
+.chip-banner.is-top + .home-pitch { border-radius: 0; }
+
+/* The pitch under floodlights, in the colours of the chip. */
+.chip-pitch { background:
+  linear-gradient(118deg, #ffffff1c, transparent 34%), linear-gradient(242deg, #ffffff1c, transparent 34%),
+  radial-gradient(circle at 50% 100%, transparent 78px, #ffffff2e 79px 81px, transparent 82px),
+  repeating-linear-gradient(0deg, #ffffff0b 0 46px, transparent 46px 92px),
+  linear-gradient(var(--chip), var(--chip-dark)); }
+.chip-pitch .home-player small { color: #ffffff; }
+.chip-pitch .home-player:has(.home-c:not(.home-v)) .home-face { box-shadow: 0 0 0 3px var(--chip-glow), 0 0 26px var(--chip-glow); }
+.home-c3 { font-size: .86rem; font-weight: 850; height: 30px; right: -13px; top: -9px; width: 30px; }
+.home-bench.is-boosted { background: linear-gradient(#ffdcc7, #ffeadd); box-shadow: inset 0 4px 0 #ffb38a; }
+.home-bench.is-boosted .home-face { box-shadow: 0 0 0 3px #e2603a; }
+.home-bench.is-boosted .home-order { color: #8f2f12; }
+
+/* The answer itself, when it is to play a chip now. */
+.home-card.chip-play { background: radial-gradient(circle at 88% 30%, var(--chip), transparent 55%), linear-gradient(110deg, var(--chip-dark), var(--chip)); }
+.home-card.chip-play :is(.home-when, dt) { color: #ffffff; }
+.home-card.chip-play .chip-art, .home-card.has-art .chip-art { float: right; height: clamp(92px, 17vw, 190px); margin: .3rem 0 .3rem 1rem; width: clamp(92px, 17vw, 190px); }
+.home-card.chip-play .home-note, .home-card.has-art .home-note { clear: both; }
+
+/* All chips as cards: grey and stamped when used, lit when planned. */
+.chip-half h3 { font-size: 1.12rem; margin: .4rem 0 0 !important; padding: 0; }
+.chip-half + .chip-half { margin-top: 1.7rem; }
+.chip-half > p { color: var(--muted); font-size: .95rem; margin: .1rem 0 .7rem; }
+.chip-row { display: grid; gap: .8rem; grid-template-columns: repeat(4, minmax(0, 1fr)); list-style: none; margin: 0 !important; padding: 0 !important; }
+.chip-card { align-items: center; background: linear-gradient(160deg, var(--chip), var(--chip-dark)); border-radius: 18px; color: #ffffff; display: flex; flex-direction: column; margin: 0 !important; overflow: hidden; padding: 1rem .8rem 1.05rem; position: relative; text-align: center; }
+.chip-card .chip-art { height: 104px; width: 104px; }
+.chip-card strong { font-size: 1.12rem; font-weight: 850; letter-spacing: -.02em; margin-top: .5rem; }
+.chip-card small { color: #ffffff; font-size: .87rem; line-height: 1.35; margin: .1rem 0 .75rem; }
+.chip-card b { background: #ffffff24; border-radius: 99px; font-size: .86rem; font-weight: 750; margin-top: auto; padding: .22rem .8rem; }
+.chip-card.is-planned { box-shadow: 0 0 0 3px var(--canvas), 0 0 0 6px var(--chip-glow); }
+.chip-card.is-planned b, .chip-card.is-ready b { background: #ffd93b; color: #22301c; }
+.chip-card.is-used, .chip-card.is-unknown { background: #e3e9e2; color: #4a5c51; }
+.chip-card.is-used .chip-art, .chip-card.is-unknown .chip-art { filter: grayscale(1); opacity: .5; }
+.chip-card:is(.is-used, .is-unknown) small { color: #4a5c51; }
+.chip-card:is(.is-used, .is-unknown) b { background: none; border: 2px solid #7b8c81; border-radius: 8px; color: #4a5c51; }
+.chip-card.is-used b { transform: rotate(-4deg); }
+
+.plan-now { display: grid; gap: .8rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: .4rem 0 .5rem; }
+.plan-tile { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; display: flex; flex-direction: column; justify-content: center; padding: 1rem 1.3rem; }
+.plan-tile strong { font-size: 1.2rem; font-weight: 850; letter-spacing: -.025em; }
+.plan-tile p { color: #3f5649; line-height: 1.45; margin: .25rem 0 0; }
+.plan-now > :only-child { grid-column: 1 / -1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes chip-pop { from { opacity: 0; transform: scale(.55) rotate(-14deg); } 65% { opacity: 1; transform: scale(1.09) rotate(3deg); } to { transform: none; } }
+  @keyframes chip-sheen { from { transform: translateX(-130%) skewX(-18deg); } to { transform: translateX(420%) skewX(-18deg); } }
+  @keyframes chip-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  .chip-banner .chip-art, .chip-play .chip-art { animation: chip-pop .6s cubic-bezier(.2, .8, .3, 1) both; }
+  .chip-banner::after, .chip-card.is-planned::after { animation: chip-sheen 1.3s .35s ease-out both; background: linear-gradient(90deg, transparent, #ffffff52, transparent); content: ""; inset: 0 auto 0 0; pointer-events: none; position: absolute; width: 30%; }
+  .chip-pitch .home-line { animation: chip-rise .42s ease-out both; }
+  .chip-pitch .home-line:nth-child(2) { animation-delay: .08s; }
+  .chip-pitch .home-line:nth-child(3) { animation-delay: .16s; }
+  .chip-pitch .home-line:nth-child(4) { animation-delay: .24s; }
+  .chip-card { transition: transform .18s ease-out; }
+  .chip-card:not(.is-used, .is-unknown):hover { transform: translateY(-4px); }
+}
+
 @media (max-width: 1000px) { .doc-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
   .st-key-lab_nav > :has(.lab-brand):has(+ .st-key-side) { display: none; }
@@ -337,6 +409,10 @@ button.home-player:focus-visible { outline: 3px solid #f2dc7c; outline-offset: 1
   .st-key-side button { flex: 1 1 auto; padding: 0 .4rem; }
   .player-card dl { grid-template-columns: repeat(2, 1fr); }
   .doc-steps, .doc-pairs { grid-template-columns: 1fr; }
+  .chip-row { gap: .6rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chip-card .chip-art { height: 82px; width: 82px; }
+  .plan-now { grid-template-columns: 1fr; }
+  .chip-banner.is-top { gap: .7rem; padding: .8rem 1rem .8rem .7rem; }
   .duel-row > li, .doc-steps > li, .doc-tests > li { margin: 0 !important; }
 .duel-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .doc-meters > div { grid-template-columns: 7.6rem 1fr 3rem; }
