@@ -86,7 +86,9 @@ def advice(**changes):
 def test_lines_name_the_round_the_gain_and_doubt_between_models():
     first, second = chip_lines(advice(), 17)
     assert first.startswith('**Brug Bench Boost i GW17.** Den ventes at give +12 point') and 'GW18, 1,7 point efter' in first
-    assert second.startswith('**Gem Free Hit til GW19 som forsikring.**')
+    assert second.startswith('**Brug dit Free Hit i GW19.** Bagefter udløber det.') and 'forsikring' in second
+    early = advice(chips=dict(free_hit=dict(event=18, gain=1.6, rounds={'18': 0., '19': -1.5})))
+    assert chip_lines(early, 17)[0].startswith('**Brug dit Free Hit i GW18.** Det udløber efter GW19.')
     disagree = chip_lines(advice(other=dict(chips=dict(bench_boost=dict(event=19)))), 17)[0]
     assert 'foretrækker GW19, så valget er tæt' in disagree
     named = lambda model: chip_lines(advice(other=dict(model=model, chips=dict(bench_boost=dict(event=19)))), 17)[0]

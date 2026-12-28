@@ -41,6 +41,7 @@ LONG = (
     ('Modellen kan godt se 10 runder frem', 'De 30 spillere, den troede mest på, gav 4,7 point i næste runde og 4,0 ti runder ude. Pointgennemsnittet fandt spillere til 4,1 og 3,8.'),
     ('De ugentlige råd ser stadig fire frem', 'Seks runder gav 2 point mere på en sæson, otte gav 25 færre. Begge dele kan være held.'),
     ('Et Wildcard gav 15 point i snit', 'Det var en fordel i 55 % af tilfældene, og gevinsten kom i de første fem runder. Siden råder dig derfor til at gemme det, når den ikke kan finde mindst 15.'),
+    ('Lang plan fortsætter der, hvor Mit hold slutter', 'De første fire runder er de samme. Derefter er mange planer næsten lige gode, så siden viser de navne, der går igen i de fleste.'),
 )
 WORDS = (
     ('Forventede point', 'Gennemsnittet af alt, der kan ske i kampen, vægtet efter hvor sandsynligt det er. Et tal på 5 betyder ikke, at spilleren får 5.'),
