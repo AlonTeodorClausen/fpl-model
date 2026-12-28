@@ -14,7 +14,6 @@ import numpy as np
 from fpl_model import exact_points as exact, model_v4, model_v5
 from fpl_model.crowd_signals import COMPETITION, CROWD, competition, crowd_table, enough
 from fpl_model.learners import linear_predict, sigmoid, trees_predict
-from fpl_model.player_signals import MINUTES
 from fpl_model.small_nets import net_predict
 from fpl_model.status_signals import GONE, SIGNALS, if_ready
 

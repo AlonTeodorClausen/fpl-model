@@ -107,3 +107,51 @@ I runderne efter den næste er spilletiden v5's. Der gjorde de nye tegn det ikke
 | 1–3 runder frem, faste | 1,5096 | 1,4773 | 1,4757 | −0,0019 (−0,0037 til −0,0000) | 39 af 68 |
 
 Modellen er låst her. Ingen tal må ændres, efter den afgørende test er set.
+
+## Den afgørende test (kørt én gang, 28. december 2026)
+
+**Afgørelse: ikke bestået.** 2025/26 klarede alle fem krav. Denne sæson klarede fire: 1–3 runder frem var v6 en anelse dårligere end v5 (0,7871 mod 0,7868). Det er langt inden for tilfældighederne, men reglen er, at alle krav skal holde.
+
+| CRPS | v4 | v5 | v6 | v6 mod v5 (95 %) | Bedre i |
+|---|---:|---:|---:|---:|---:|
+| **2025/26** (23.106 rækker) | | | | | |
+| Næste runde, alle | 0,6203 | 0,6117 | 0,6095 | −0,0022 (−0,0032 til −0,0011) | 26 af 35 |
+| Næste runde, faste | 1,5033 | 1,4908 | 1,4888 | −0,0021 (−0,0046 til +0,0005) | 22 af 35 |
+| 1–3 runder frem, alle | 0,6983 | 0,6802 | 0,6801 | −0,0001 (−0,0004 til +0,0004) | 19 af 34 |
+| 1–3 runder frem, faste | 1,5952 | 1,5603 | 1,5600 | −0,0003 (−0,0017 til +0,0013) | 17 af 34 |
+| **Denne sæson, GW4–16** (7.709 rækker) | | | | | |
+| Næste runde, alle | 0,7319 | 0,7220 | 0,7201 | −0,0018 (−0,0038 til +0,0003) | 10 af 13 |
+| Næste runde, faste | 1,5707 | 1,5579 | 1,5575 | −0,0004 (−0,0037 til +0,0032) | 7 af 13 |
+| 1–3 runder frem, alle | 0,8072 | 0,7868 | 0,7871 | +0,0003 (−0,0006 til +0,0012) | 7 af 12 |
+| 1–3 runder frem, faste | 1,6044 | 1,5757 | 1,5769 | +0,0010 (−0,0018 til +0,0042) | 4 af 12 |
+
+RMSE for faste spillere: 3,070 → 3,067 i 2025/26 og 3,1095 → 3,1095 i denne sæson. RMSE for alle i 2025/26: 1,899 → 1,896, og med odds 1,892. 80 %-intervallet for faste spillere ramte 88 % og 87 %.
+
+- **Næste runde: en lille, reel gevinst.** 0,36 % bedre end v5 i 2025/26 og 0,25 % i denne sæson. I jagten var det 0,5 %. At gevinsten skrumper på nye kampe, er normalt, når man har valgt det bedste af mange forsøg.
+- **Længere frem: ingen gevinst.** Efterjusteringen, som så sikker ud på udviklingssæsonerne, hjalp ikke på de nye kampe.
+
+**Transferspillet** (`scripts/season_replay.py`, samme hold og regler som for v5)
+
+| Point GW5–38 | 2023/24 (10 hold) | 2024/25 (10 hold) | 2025/26 (20 hold) |
+|---|---:|---:|---:|
+| Ingen transfers | 1533 | 1462 | 1590 |
+| Simpel form | 1912 | 1698 | 1819 |
+| v4 | 2016 | 1947 | 1921 |
+| v4 med odds | | | 1941 |
+| v5 | 2035 | 1940 | 1905 |
+| v5 med odds | | | 1895 |
+| v6 | 2043 | 1890 | 1920 |
+| v6 med odds | | | 1916 |
+
+- v6 mod v4 over de tre sæsoner: −11 (95 % −45 til +23), bedst for 19 af 40 hold. v6 mod v5: −9 (−35 til +17).
+- v6 med odds mod v4 med odds på 2025/26: −25 (−81 til +23), bedst for 5 af 20 hold.
+- v6 mod simpel form: +141 (+87 til +195), bedst for 37 af 40 hold.
+- v6 fik 90 % af den lovede gevinst, v5 91 % og v4 77 %.
+
+v4 og v5 fik præcis de samme point som i deres egen test, så de låste modeller er uændrede.
+
+## Hvad betyder det?
+
+1. **v4 bliver ved med at give rådene.** v6 kører med på prøve og måles mod v5 på GW19–22 ([protokollen](evaluation_protocol.md)).
+2. **Bedre prognoser giver ikke længere flere transferpoint.** v4, v5 og v6 er blevet bedre og bedre til at gætte point, men holdene ender på det samme. De store valg er de samme i alle tre modeller, og forskellen mellem to gode transfers er meget mindre end tilfældighederne i en runde.
+3. **Med de data, vi har, er loftet nået.** Det næste, der kan flytte noget, er nye data: startopstillinger før deadline, som ikke findes gratis, eller odds på målscorere, som gemmes nu og afgøres efter GW28 ([scorer_odds.md](scorer_odds.md)).

@@ -61,8 +61,11 @@ def test_new_advice_uses_the_wishes_and_opens_mit_hold(page, monkeypatch):
     monkeypatch.setattr(adjust, 'newest_data', lambda root, line: adjust.official_data(root))
     monkeypatch.setattr(adjust, 'advise', lambda root, **k: asked.update(k))
     pick(app, 'Må ikke sælges').set_value([5]).run(timeout=30)
+    assert app.toggle[0].value is False and not any('I testen gav det' in c.value for c in app.caption)
+    app.toggle[0].set_value(True).run(timeout=30)
+    assert any('I testen gav det' in c.value for c in app.caption)
     pick(app, 'Beregn nyt råd').click().run(timeout=60)
-    assert not app.exception and asked['locked'] == [5] and asked['excluded'] == []
+    assert not app.exception and asked['locked'] == [5] and asked['excluded'] == [] and asked['hits'] is True
     assert 'vis' not in app.query_params and 'home-card' in markup(app)
 
 
@@ -74,10 +77,13 @@ def test_the_advice_is_saved_like_the_autopilots(page, monkeypatch):
     monkeypatch.setattr(readiness, 'assess_deadline_readiness', lambda data, now: dict(new_forecast_status='ready', reasons=[], limited_reasons=[]))
     report, = adjust.advise(root, locked=[5], excluded=[3])
     saved = json.loads(next((root/'artifacts/transfers').glob('*/report.json')).read_text())
+    assert saved['config']['allow_hits'] is False and saved['config']['max_total'] == adjust.MAX_TOTAL
     assert saved['config']['locked'] == [5] and saved['config']['excluded'] == [3]
     assert saved['forecast']['model_version'].startswith('component_v4') and saved['forecast']['draws'] == 100
     plan = next(p for p in report['packages'] if p['plan_id'] == report['recommendation']['plan_id'])
     assert all(5 in s['squad'] and 3 not in s['squad'] for s in plan['steps'])
+    config = adjust.advise(root, hits=True)[0]['config']
+    assert config['allow_hits'] is True and config['max_total'] == adjust.HITS_TOTAL
     monkeypatch.setattr(readiness, 'assess_deadline_readiness', lambda data, now: dict(new_forecast_status='limited', reasons=[], limited_reasons=['x']))
     with pytest.raises(ValueError, match='ikke komplette'):
         adjust.advise(root)

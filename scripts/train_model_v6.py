@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT/'scripts'))
 
 from fpl_model import exact_points as exact, model_v4, model_v6
 from fpl_model.backtest.seasons import load_crowd, origin_view
-from fpl_model.crowd_signals import COMPETITION, competition, crowd_table
+from fpl_model.crowd_signals import competition, crowd_table
 from fpl_model.label_contracts import utc
 from fpl_model.learners import classes_predict, fit_linear, fit_trees, linear_predict
 from fpl_model.player_signals import BONUS, DEFENSIVE, FULL_MATCH, RATES, bonus_inputs, match_columns, player_table, rest_days

@@ -107,7 +107,7 @@ def test_page_shows_season_and_record(monkeypatch, tmp_path):
     assert not app.exception
     assert 'Top 18 % efter 2 runder' in markup(app) and '+10 point' in markup(app) and 'din bedste sæson' in markup(app)
     assert [s.value for s in app.subheader] == ['Placering', 'Point mod gennemsnittet', 'Sæson for sæson', 'Prognosens fejl pr. spiller',
-                                               'Hvad rådene gav', 'Model v4 mod v3, GW17–20', 'Model v5 mod v4, GW18–21']
+                                               'Hvad rådene gav', 'Model v4 mod v3, GW17–20', 'Model v5 mod v4, GW18–21', 'Model v6 mod v5, GW19–22']
     assert any(c.value.startswith('−26 point i GW6') for c in app.caption)
     assert len(app.dataframe[0].value) == 2
 
@@ -116,5 +116,5 @@ def test_page_without_data_says_so(monkeypatch, tmp_path):
     setup(monkeypatch, tmp_path)
     app = open_progress()
     assert not app.exception
-    assert 'Ingen runder endnu' in markup(app) and markup(app).count('Ikke afgjort') == 8
+    assert 'Ingen runder endnu' in markup(app) and markup(app).count('Ikke afgjort') == 12
     assert not app.dataframe

@@ -4,7 +4,7 @@ ADVICE_MODEL gives the advice on Mit hold; ODDS_MODEL is the same model with bet
 odds, which the user can choose instead. PREVIOUS_MODEL gave the advice before it and
 STANDARD_MODEL before that. Both are still saved every round, as the evaluation
 protocol needs them. Mit hold lists only these; the transfer lab shows every model.
-CANDIDATE_MODEL is on trial: it is saved every round and scored, but gives no advice.
+CANDIDATE_MODEL and NEWEST_MODEL are on trial: saved every round and scored, but they give no advice.
 """
 from datetime import timedelta
 import json
@@ -16,6 +16,8 @@ MODEL_LABELS = {
     STANDARD_MODEL: 'Tidligere model',
     'component_minutes_v2': 'Minutmodel v2 (første udgave)',
     'component_minutes_v2_1': 'Minutmodel v2.1',
+    'component_v6': 'Model v6',
+    'component_v6_odds': 'Model v6 med odds',
     'component_v5': 'Model v5',
     'component_v5_odds': 'Model v5 med odds',
     'component_v4': 'Model v4',
@@ -28,7 +30,9 @@ ADVICE_MODEL, ODDS_MODEL = 'component_v4', 'component_v4_odds'
 PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL = 'component_v3', 'component_v3_odds'
 HOME_MODELS = (ADVICE_MODEL, ODDS_MODEL, PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL, STANDARD_MODEL)
 CANDIDATE_MODEL, CANDIDATE_ODDS_MODEL = 'component_v5', 'component_v5_odds'
-SCORED_MODELS = (*HOME_MODELS, CANDIDATE_MODEL, CANDIDATE_ODDS_MODEL)
+NEWEST_MODEL, NEWEST_ODDS_MODEL = 'component_v6', 'component_v6_odds'
+TRIAL_MODELS = (CANDIDATE_MODEL, CANDIDATE_ODDS_MODEL, NEWEST_MODEL, NEWEST_ODDS_MODEL)
+SCORED_MODELS = (*HOME_MODELS, *TRIAL_MODELS)
 # Share of the promised transfer gain over four rounds that came true in the 2025-26
 # season test (notes/model_v5.md for v4; notes/model_v3.md, notes/odds_blend.md, notes/season_backtest.md).
 GAIN_KEPT = {ADVICE_MODEL: .80, ODDS_MODEL: .80, PREVIOUS_MODEL: .55, PREVIOUS_ODDS_MODEL: .58, STANDARD_MODEL: .65}
@@ -112,9 +116,10 @@ def same_team(report, profile):
     return bool(profile) and key(report.get('profile') or {}) == key(profile)
 
 
-# Prospective assessment rounds, fixed in advance (notes/evaluation_protocol.md): v3 and v4 first, then v5.
+# Prospective assessment rounds, fixed in advance (notes/evaluation_protocol.md): v3 and v4 first, then v5 and v6.
 ASSESSMENT_EVENTS = (17, 18, 19, 20)
 CANDIDATE_EVENTS = (18, 19, 20, 21)
+NEWEST_EVENTS = (19, 20, 21, 22)
 
 
 def reviewed_events(root):
@@ -151,7 +156,7 @@ def week_checklist(*, event, deadline_at, last_finished_event, data_ready, data_
     advice = next((r for r in map(saved, HOME_MODELS[:4]) if r), None)
     # The rounds are fixed in advance: every model they compare must be there.
     compared = [saved(m) for m in ((STANDARD_MODEL, PREVIOUS_MODEL) if event in ASSESSMENT_EVENTS else ())
-                + ((CANDIDATE_MODEL,) if event in CANDIDATE_EVENTS else ())]
+                + ((CANDIDATE_MODEL,) if event in (*CANDIDATE_EVENTS, *NEWEST_EVENTS) else ()) + ((NEWEST_MODEL,) if event in NEWEST_EVENTS else ())]
     reference = compared[0] if compared and all(compared) else None
     steps = [
         dict(title='Hent nye data', state='done' if data_ready else 'todo',
