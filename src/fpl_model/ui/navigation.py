@@ -2,8 +2,9 @@
 import streamlit as st
 
 PAGES = ('Mit hold', 'Udvikling', 'Dokumentation')
-# ?vis=... opens a tool. Justér, langplan and sammenlign are linked from Mit hold; analyse is only for model work.
-TOOLS = ('juster', 'langplan', 'sammenlign', 'analyse')
+# ?vis=... opens a tool. Justér, langplan and sammenlign are linked from Mit hold, and planlaeg (every setting) from
+# Justér; analyse is only for model work.
+TOOLS = ('juster', 'planlaeg', 'langplan', 'sammenlign', 'analyse')
 
 
 def current_tool():
@@ -11,7 +12,7 @@ def current_tool():
     if asked in TOOLS:
         return asked
     # A player link inside the planner reloads the app without its own address.
-    return 'juster' if 'player_id' in st.query_params else None
+    return 'planlaeg' if 'player_id' in st.query_params else None
 
 
 def open_tool(name):

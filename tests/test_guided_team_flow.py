@@ -96,7 +96,7 @@ def test_guest_team_import_captures_outside_shared_raw_data(monkeypatch, tmp_pat
 
     monkeypatch.setattr(importer, 'capture_team', capture)
     app = planner_app(APP).run(timeout=30)
-    next(w for w in app.text_input if w.label == 'Hold-ID eller FPL-link').set_value('3533723')
+    next(w for w in app.text_input if w.label == 'Hold-ID eller FPL-link').set_value('1234567')
     next(b for b in app.button if b.label == 'Hent hold fra FPL').click().run(timeout=30)
     assert not app.exception and len(captured_roots) == 1
     assert captured_roots[0] == Path(app.session_state['_guest_temp_directory'].name) / 'data/raw'

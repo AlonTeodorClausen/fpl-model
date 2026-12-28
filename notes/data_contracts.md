@@ -5,7 +5,7 @@ Audit date: 2026-09-14. This document describes **one observed snapshot**, not g
 Snapshot root (all raw paths below are relative to this exact directory):
 
 ```text
-/Users/alonclausen/Desktop/fpl_free_model_starter-2/data/raw/2026-09-13_154638516264Z_fe2dc3c782d146b2b6a22bdaafb905c5
+data/raw/2026-09-13_154638516264Z_fe2dc3c782d146b2b6a22bdaafb905c5
 ```
 
 Run ID: `fe2dc3c782d146b2b6a22bdaafb905c5`. Created `2026-09-13T15:46:38.516264+00:00`; completed `2026-09-13T15:46:54.253373+00:00`. The manifest's canonical `status=complete` means published and integrity-verifiable; `run_metadata.overall=partial` records unavailable optional ClubElo. All 13 raw response entries, the manifest digest and COMPLETE marker verified. No replacement data was fetched and no raw content was modified.

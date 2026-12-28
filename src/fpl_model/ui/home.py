@@ -11,6 +11,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from fpl_model.autopilot import MARKS
 from fpl_model.chip_planner import chip_lines
 from fpl_model.chips import LABELS, REBUILDS
 from fpl_model.forecast_review import model_family
@@ -20,12 +21,13 @@ from fpl_model.preferences import set_use_odds, use_odds
 from fpl_model.saved_reports import (ADVICE_MODEL, GAIN_KEPT, ODDS_MODEL, advice_row, latest_for_deadline,
                                      same_team, week_checklist)
 from fpl_model.ui.chip_art import EFFECT, art_html, banner_html, round_label
-from fpl_model.ui.decision_summary import sequence_decision
+from fpl_model.ui.decision_summary import runner_up, sequence_decision
 from fpl_model.ui.navigation import open_tool
 from fpl_model.ui.presentation import (_image_url, da, friendly_time, official_media,
                                        week_checklist_html)
 
 STALE_DATA = timedelta(hours=30)
+LATE = timedelta(hours=1)  # GitHub may start this late before the page says that the last run is missing
 POSITION = {1: 'Målmand', 2: 'Forsvar', 3: 'Midtbane', 4: 'Angreb'}
 
 
@@ -49,8 +51,24 @@ def opponents(fixtures, clubs, team, event):
             f"({'H' if f['team_h'] == team else 'U'})" for f in sorted(games, key=lambda f: f['kickoff_time'] or '')]
 
 
-def card_html(decision, *, names, captain, last_event, days_left, deadline, chip=None):
-    """The decision and four numbers."""
+def close_note(other, *, names, chip, event, last_event):
+    """What else could be done this round, when it is nearly as good. `chip` is the one in the advice."""
+    does = []
+    if other['chip'] not in REBUILDS:
+        if other['out']:
+            does.append(f"sælge {_join(names(other['out']))} og købe {_join(names(other['in']))}")
+        elif other['chip'] == chip:
+            does.append('beholde holdet')
+    if other['chip'] != chip:
+        does.append(f"bruge {LABELS[other['chip']]}" if other['chip'] else f'gemme {LABELS[chip]}')
+    rounds = f'GW{event}–{last_event}' if last_event > event else f'GW{event}'
+    points = da(other['behind'])
+    result = 'lige så mange point' if points == da(0) else f'{points} point mindre'
+    return f"Det er tæt på lige. At {' og '.join(does)} ventes at give {result} over {rounds}. Rådet kan nå at skifte før deadline."
+
+
+def card_html(decision, *, names, captain, last_event, days_left, deadline, chip=None, other=None):
+    """The decision and four numbers. `other` is a nearly as good choice from `runner_up`."""
     event = decision['event']
     rebuild = chip in REBUILDS  # a new squad, not a list of transfers
     if rebuild:
@@ -66,13 +84,28 @@ def card_html(decision, *, names, captain, last_event, days_left, deadline, chip
     note = ''
     if chip:
         note = '<p class="home-note">Aktivér først chippen tæt på deadline. En skade kan ændre valget, og den kan kun bruges én gang.</p>'
-    elif decision['count'] and decision['next_gw_gain'] < 1:
+    if other:
+        note += f'<p class="home-note">{_e(close_note(other, names=names, chip=chip, event=event, last_event=last_event))}</p>'
+    elif not chip and decision['count'] and decision['next_gw_gain'] < 1:
         note = '<p class="home-note">Det er tæt på lige. Vent gerne med at handle til tættere på deadline.</p>'
     return (f'<section class="home-card{f" chip-play chip-{chip}" if chip else ""}" aria-label="Forslag til GW{event}">'
             f'<div class="home-when"><span>GW{event}</span><span>Deadline {_e(deadline)} · {_e(days_left)}</span></div>'
             + (art_html() if chip else '')+f'<h1>{heading}</h1>'+(f'<p class="home-chip">Brug {LABELS[chip]}</p>' if chip and not rebuild else '')+'<dl>'
             + ''.join(f'<div><dt>{label}</dt><dd>{value}</dd></div>' for label, value in stats)
             + f'</dl>{note}</section>')
+
+
+def wish_line(report, names):
+    """The user's own wishes from Justér that this advice was calculated with."""
+    chosen = report.get('config') or {}
+    parts = [f'{_join(names(chosen[key]))} {text}' for key, text in (('locked', 'må ikke sælges'), ('excluded', 'må ikke købes')) if chosen.get(key)]
+    return f"Regnet med dine ønsker: {'; '.join(parts)}." if parts else None
+
+
+def last_run_missing(created_at, deadline, now):
+    """The planned run closest to the deadline should have come, but the advice is older."""
+    planned = utc(deadline)-MARKS[-1]
+    return planned+LATE <= now and utc(created_at) < planned
 
 
 def pitch_html(rows, lineup, *, new=(), media, games, flags, event, chip=None, chip_text=None):
@@ -287,7 +320,7 @@ def render():
     if saved:
         try:
             report = json.loads(saved['path'].read_text())
-            decision = sequence_decision(report)
+            decision, other = sequence_decision(report), runner_up(report)
         except (OSError, ValueError, KeyError):
             report = None
     if report is None:
@@ -305,9 +338,16 @@ def render():
         st.warning('Dit hold er ændret, siden forslaget blev beregnet. Beregn et nyt på Justér.')
     elif left < timedelta(hours=36) and now-utc(data['as_of_at']) > STALE_DATA:
         st.warning(f"Data er fra {friendly_time(data['as_of_at'])}. Hent nye på Justér, før du handler.")
+    elif last_run_missing(report['created_at'], event['deadline_time'], now):
+        st.warning(f"Den sidste beregning før deadline er ikke kommet. Rådet er fra {friendly_time(report['created_at'])}, "
+                   'så tjek nyheder om dine spillere, eller beregn et nyt på Justér.')
+    if note := st.session_state.pop('home_note', None):
+        st.info(note)
     weeks = [s['event'] for s in plan['steps']]
     st.html(card_html(decision, names=name, captain=rows[by_event(plan['lineups'], decision['event'])['captain']]['name'],
-                      chip=plan['steps'][0].get('chip'), last_event=weeks[-1], days_left=days_left, deadline=friendly_time(event['deadline_time'])))
+                      chip=plan['steps'][0].get('chip'), other=other, last_event=weeks[-1], days_left=days_left, deadline=friendly_time(event['deadline_time'])))
+    if wished := wish_line(report, name):
+        st.caption(wished)
     odds_choice(root, reports, event, report, chosen)
     with st.container(horizontal=True):
         st.button('Lang plan: op til 10 runder og Wildcard', on_click=open_tool, args=('langplan',), icon=':material/calendar_month:')
@@ -347,4 +387,4 @@ def render():
     missing = sum(s['state'] == 'todo' for s in steps)
     with st.expander('Status: alt er klar' if not missing else f'Status: {missing} ting mangler'):
         st.html(week_checklist_html(steps))
-        st.button('Ret holdet, eller regn på noget andet', on_click=open_tool, args=('juster',), icon=':material/tune:')
+        st.button('Skriv en transfer ind, eller få et nyt råd', on_click=open_tool, args=('juster',), icon=':material/tune:')

@@ -8,7 +8,7 @@ from collections import Counter
 import numpy as np
 
 from fpl_model.optimizer.squad import COUNTS, evaluate_squad
-from fpl_model.optimizer.transfer_sequences import optimize_sequence
+from fpl_model.optimizer.transfer_sequences import optimize_sequence, relevant_rows
 from fpl_model.optimizer.transfers import NoTransferSolution
 from fpl_model.public_economy import selling_price
 
@@ -65,14 +65,32 @@ def solve(rows, event, season, sales, bank, free, count):
     return optimize_sequence({event: rows}, profile, first_count=count, max_per_gw=MAX_TRANSFERS, max_total=MAX_TRANSFERS)
 
 
+def plan_rounds(view, xp, owned, season, sales, bank, free, *, max_total=4, allow_hits=False, time_limit=20):
+    """The app's own planner: every round in `xp` solved together. Returns the first round and whether the search finished."""
+    events = sorted(xp)
+    tables = {e: table(view, xp[e], owned) for e in events}
+    buyable = {r['player_id']: r['can_select'] for r in tables[events[0]]}
+    tables = {e: [dict(r, can_select=buyable[r['player_id']]) for r in rows if r['player_id'] in buyable] for e, rows in tables.items()}
+    profile = dict(schema_version=1, season=season, bank=bank, free_transfers=free, transfers_made=0,
+                   players=[dict(player_id=i, selling_price=v) for i, v in sales.items()])
+    settings = dict(first_count=None, free_count=True, max_per_gw=MAX_TRANSFERS, gap=.002, time_limit=time_limit)
+    rows = relevant_rows(tables, set(owned), clubs=3)
+    try:
+        plan = optimize_sequence(rows, profile, max_total=max_total, allow_hits=allow_hits, **settings)
+    except NoTransferSolution:  # nothing found in time: keep the team this round
+        return optimize_sequence(rows, profile, max_total=0, **settings)['steps'][0], False
+    return plan['steps'][0], plan['solver']['optimal']
+
+
 def play(season, squad, bank, views, forecasts, actual, *, transfers=True, saved_value=0., squads=None,
-         horizon=HORIZON, first=None, last=None, free=1):
+         horizon=HORIZON, first=None, last=None, free=1, planner=None):
     """One team through the season. forecasts[event][target][player_id] = expected points.
 
     saved_value: points a free transfer must beat to be used instead of saved.
     A sixth transfer cannot be saved, so the first one is free at the cap of five.
     squads: a dict to fill with each round's prices paid and bank, after transfers.
     horizon: rounds the transfers look ahead; first/last: the rounds played.
+    planner: settings for `plan_rounds`, to use the app's planner instead of one plan on the summed rounds.
     """
     first, last = first or FIRST_EVENT, last or LAST_EVENT
     pool = {p['id']: p for p in views[first]['players']}
@@ -83,25 +101,29 @@ def play(season, squad, bank, views, forecasts, actual, *, transfers=True, saved
         pool = {p['id']: p for p in view['players']}
         targets = [t for t in range(event, min(event+horizon, LAST_EVENT+1))]
         ahead = {i: sum(forecasts[event][t].get(i, 0.) for t in targets) for i in forecasts[event][event]}
-        used = 0
+        used = hits = 0
         if transfers:
-            rows = prune(table(view, ahead, paid), paid)
             sales = {i: selling_price(paid[i], pool[i]['now_cost']) for i in paid}
-            plans = []
-            for count in range(min(free, MAX_TRANSFERS)+1):
-                try:
-                    plans.append((solve(rows, event, season, sales, bank, free, count), count))
-                except NoTransferSolution:
-                    pass
-            cost = lambda count: saved_value*max(0, count-(free == 5))
-            plan, used = max(plans, key=lambda p: (p[0]['objective']-cost(p[1]), -p[1]))
-            step = plan['steps'][0]
+            finished = True
+            if planner is not None:
+                step, finished = plan_rounds(view, {t: forecasts[event][t] for t in targets}, paid, season, sales, bank, free, **planner)
+                used, hits = step['count'], step['hits']
+            else:
+                rows, plans = prune(table(view, ahead, paid), paid), []
+                for count in range(min(free, MAX_TRANSFERS)+1):
+                    try:
+                        plans.append((solve(rows, event, season, sales, bank, free, count), count))
+                    except NoTransferSolution:
+                        pass
+                cost = lambda count: saved_value*max(0, count-(free == 5))
+                plan, used = max(plans, key=lambda p: (p[0]['objective']-cost(p[1]), -p[1]))
+                step = plan['steps'][0]
             points = lambda i: sum(actual[t].get(i, (0, 0))[0] for t in targets)
             if used:
                 moves.append(dict(event=event, count=used, expected=sum(ahead.get(i, 0.) for i in step['in'])
                                   - sum(ahead.get(i, 0.) if pool[i]['can_select'] else 0. for i in step['out']),
                                   realized=sum(map(points, step['in']))-sum(map(points, step['out'])),
-                                  gone=any(not pool[i]['can_select'] for i in step['out'])))
+                                  gone=any(not pool[i]['can_select'] for i in step['out']), hits=hits, finished=finished))
             for i in step['out']:
                 paid.pop(i)
             for i in step['in']:
@@ -116,7 +138,7 @@ def play(season, squad, bank, views, forecasts, actual, *, transfers=True, saved
         lineup = lineup.get(event) or lineup[str(event)]
         result = [actual[event].get(r['player_id'], (0, 0)) for r in rows]
         score = evaluate_squad(lineup, rows, np.array([[r[0] for r in result]], float), np.array([[r[1] > 0 for r in result]]))
-        total += float(score['points'][0])
-        weeks.append(float(score['points'][0]))
-        free = min(5, free-used+1)
+        total += float(score['points'][0])-hits
+        weeks.append(float(score['points'][0])-hits)
+        free = min(5, max(free-used, 0)+1)
     return dict(total=total, weeks=weeks, moves=moves)

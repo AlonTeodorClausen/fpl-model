@@ -1,4 +1,7 @@
 """Small, factual decision summaries from existing optimizer reports."""
+from fpl_model.chips import REBUILDS
+
+CLOSE = 1.  # points over the whole plan: closer than this, the advice may well flip before the deadline
 
 
 def decision_evidence(report, chosen):
@@ -69,6 +72,22 @@ def sequence_decision(report):
                 next_gw_gain=chosen['next_gw_gain'], horizon_gain=chosen['total_gain'],
                 hold_points=hold['total_points'], plan_points=chosen['total_points'],
                 objective=chosen['objective'], hypothetical=chosen.get('hypothetical', False))
+
+
+def runner_up(report, close=CLOSE):
+    """The best plan that does something else this round, if it is nearly as good as the advice; else None."""
+    def move(plan):
+        step = plan['steps'][0]
+        chip = step.get('chip')
+        return chip if chip in REBUILDS else (chip, frozenset(step['out']), frozenset(step['in']))
+
+    plans = [p for p in report['packages'] if p.get('steps') and not p.get('hypothetical')]
+    chosen = next(p for p in plans if p['plan_id'] == report['recommendation']['plan_id'])
+    best = max((p for p in plans if move(p) != move(chosen)), key=lambda p: p['objective'], default=None)
+    if best is None or chosen['objective']-best['objective'] >= close:
+        return None
+    step = best['steps'][0]
+    return dict(behind=max(0., chosen['objective']-best['objective']), chip=step.get('chip'), out=step['out'], **{'in': step['in']})
 
 
 def immediate_decision(report):

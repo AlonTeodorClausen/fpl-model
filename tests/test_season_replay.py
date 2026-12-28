@@ -67,3 +67,35 @@ def test_season_pays_real_points_and_half_of_price_rises(monkeypatch):
     assert result['moves'][0]['expected'] == pytest.approx(9.)
     held = replay.play('x', squad, bank, {5: v5, 6: v6}, forecasts, actual, transfers=False)
     assert held['moves'] == []
+
+
+def two_rounds(gain):
+    """Two rounds where two different bargains are each worth `gain` more than an owned player, every round."""
+    flat = {p['id']: 2. for p in view(5)['players']}
+    better = flat | {301: 0., 302: 0., 306: gain, 307: gain}
+    return {5: {5: better, 6: better}, 6: {6: better}}
+
+
+@pytest.mark.parametrize('gain,allowed,hits', [(9., True, 4), (9., False, 0), (3., True, 0)])
+def test_the_apps_planner_pays_for_an_extra_transfer_only_when_it_is_worth_it(monkeypatch, gain, allowed, hits):
+    monkeypatch.setattr(replay, 'LAST_EVENT', 6)
+    v5, v6 = view(5), view(6)
+    squad = [101, 102, 201, 202, 203, 204, 205, 301, 302, 303, 304, 305, 401, 402, 403]
+    actual = {e: {p['id']: (2, 90) for p in v5['players']} for e in (5, 6)}
+    result = replay.play('x', squad, 0, {5: v5, 6: v6}, two_rounds(gain), actual, planner=dict(max_total=4, allow_hits=allowed))
+    assert sum(m['hits'] for m in result['moves']) == hits
+    assert result['weeks'][0] == 24.-hits and result['total'] == sum(result['weeks'])
+    assert all(m['finished'] for m in result['moves'])
+    if not allowed:
+        assert [m['count'] for m in result['moves']] == [1, 1]  # one free transfer per round
+
+
+def test_the_decision_on_points_hits_follows_the_written_rule():
+    from scripts.points_hits_test import interval, verdict
+    whole = {'2023-24': 30., '2024-25': 100., '2025-26': -5.}
+    assert verdict(whole | {'2022-23': 1.}, 2.) == 'bruges i rådet'
+    assert verdict(whole | {'2022-23': 1.}, -2.) == 'et valg, slået fra'
+    assert verdict(whole | {'2022-23': -1.}, 2.) == 'bygges ikke'
+    assert verdict({k: -v for k, v in whole.items()} | {'2022-23': 50.}, -90.) == 'bygges ikke'
+    low, high = interval([np.full(34, 1.)]*3)
+    assert low <= 34 <= high

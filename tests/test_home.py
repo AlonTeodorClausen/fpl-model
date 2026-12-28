@@ -21,7 +21,7 @@ def markup(app):
 
 @pytest.fixture
 def saved(monkeypatch, tmp_path):
-    """A team and one suggestion calculated on Justér, as the autopilot leaves them."""
+    """A team and one suggestion calculated in the full planner, as the autopilot leaves them."""
     setup(monkeypatch, tmp_path)
     save_profile(profile(), tmp_path/'data/processed/my_team.json')
     app = planner_app(APP).run(timeout=30)
@@ -41,7 +41,7 @@ def test_front_page_shows_answer_pitch_and_why_without_controls(saved, monkeypat
     assert [h.value for h in app.subheader] == ['Hvorfor?']
     assert html.count('<div popover id="spiller-5-') == 15
     assert all(html.count(f'popovertarget="{i}"') == 2 for i in re.findall(r'popover id="([^"]+)"', html))
-    assert [b.label for b in app.button] == ['Lang plan: op til 10 runder og Wildcard', 'Sammenlign spillere', 'Ret holdet, eller regn på noget andet']
+    assert [b.label for b in app.button] == ['Lang plan: op til 10 runder og Wildcard', 'Sammenlign spillere', 'Skriv en transfer ind, eller få et nyt råd']
     assert not app.number_input and not app.selectbox and not app.dataframe
 
 
@@ -68,7 +68,7 @@ def test_changed_team_is_flagged(saved):
 def test_menu_has_three_pages_and_tools_lead_back(saved):
     app = AppTest.from_file(APP).run(timeout=30)
     assert next(w for w in app.segmented_control if w.label == 'Side').options == ['Mit hold', 'Udvikling', 'Dokumentation']
-    next(b for b in app.button if b.label.startswith('Ret holdet')).click().run(timeout=60)
+    next(b for b in app.button if b.label.startswith('Skriv en transfer')).click().run(timeout=60)
     assert not app.exception and [t.value for t in app.title] == ['Justér']
     next(b for b in app.button if b.label == 'Tilbage til Mit hold').click().run(timeout=30)
     assert not app.exception and 'home-card' in markup(app) and 'vis' not in app.query_params
@@ -84,7 +84,7 @@ def test_player_link_in_the_planner_opens_the_saved_forecast(saved, monkeypatch)
     app.query_params['gw'] = '6'
     app.run(timeout=60)
     assert not app.exception
-    assert [t.value for t in app.title] == ['Justér']
+    assert [t.value for t in app.title] == ['Alle indstillinger']
     assert any('Spillerprognose' in h.value for h in app.subheader)
     assert any(c.value.startswith('GW6 · ') for c in app.caption)
     next(b for b in app.button if b.label == 'Tilbage til Mit hold').click().run(timeout=30)
@@ -146,6 +146,41 @@ def test_card_and_pitch_escape_names_and_mark_new_and_captain():
                            games=lambda pid: ['LIV (H)'] if pid != 3 else [], flags={1: '75 %'}, event=17)
     assert html.count('home-new') == 1 and html.count('title="Anfører"') == 1
     assert 'ingen kamp' in html and 'LIV (H)' in html and '75 %' in html and 'Målmand' in html
+
+
+def test_a_nearly_as_good_choice_is_found_and_described():
+    from fpl_model.ui.decision_summary import runner_up
+    def plan(plan_id, objective, out=(), into=(), chip=None, **more):
+        return dict(plan_id=plan_id, objective=objective, steps=[{'event': 18, 'out': list(out), 'in': list(into), 'chip': chip}], **more)
+    keep, sell = plan('first_0', 50.), plan('first_1', 49.6, [1], [2])
+    saved = lambda chosen, *plans: dict(recommendation=dict(plan_id=chosen), packages=list(plans))
+    # Another plan with the same move this round is not another choice, and a hypothetical plan is not an offer.
+    other = runner_up(saved('first_0', keep, plan('hold', 49.9), plan('guess', 49.8, [3], [4], hypothetical=True), sell))
+    assert other['out'] == [1] and other['in'] == [2] and other['behind'] == pytest.approx(.4)
+    assert runner_up(saved('first_0', keep, plan('first_1', 49., [1], [2]))) is None
+    assert runner_up(saved('first_0', keep)) is None
+    assert runner_up(saved('a', plan('a', 50., [1], [2], 'free_hit'), plan('b', 49.9, [1], [3], 'free_hit'))) is None
+
+    names = lambda ids: [{1: 'Gammel', 2: '<b>', 3: 'Tredje'}[i] for i in ids]
+    note = lambda other, chip=None: home.close_note(other, names=names, chip=chip, event=18, last_event=21)
+    assert 'At sælge Gammel og købe <b> ventes at give 0,4 point mindre over GW18–21' in note(other)
+    assert 'At beholde holdet ventes at give lige så mange point' in note(dict(other, behind=.01, out=[], **{'in': []}))
+    assert 'At bruge Bench Boost ventes' in note(dict(other, out=[], chip='bench_boost', **{'in': []}))
+    assert 'At gemme Free Hit ventes' in note(dict(other, out=[], **{'in': []}), 'free_hit')
+    assert 'og købe <b> og gemme Free Hit ventes' in note(other, 'free_hit')
+
+    decision = dict(event=18, count=0, out=[], **{'in': []}, next_gw_gain=0., horizon_gain=6., bank_after=2)
+    card = lambda **more: home.card_html(decision, names=names, captain='C', last_event=21, days_left='', deadline='', **more)
+    assert 'tæt på lige' in card(other=other) and '&lt;b&gt;' in card(other=other) and '<b>' not in card(other=other)
+    assert 'home-note' not in card()
+
+
+def test_a_missing_last_run_is_noticed_an_hour_late():
+    at = lambda text: home.utc(f'2026-12-29T{text}:00Z')
+    deadline = '2026-12-29T18:00:00Z'  # the last planned run is at 13:00
+    assert not home.last_run_missing('2026-12-28T12:07:00Z', deadline, at('13:59'))
+    assert home.last_run_missing('2026-12-28T12:07:00Z', deadline, at('14:00'))
+    assert not home.last_run_missing('2026-12-29T13:31:00Z', deadline, at('17:00'))
 
 
 def test_opponents_cover_double_and_blank_rounds():

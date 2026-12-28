@@ -14,11 +14,11 @@ make install
 make app
 ```
 
-Åbn http://127.0.0.1:8501. `make test` kører de offline tests. Alle kommandoer bruger projektets egen `.venv`.
+Åbn http://127.0.0.1:8501. På Mac kan du i stedet dobbeltklikke på `FPL Lab.command` i mappen. `make test` kører de offline tests. Alle kommandoer bruger projektets egen `.venv`.
 
 ## Autopilot
 
-`make autopilot` klarer rutinen herunder: henter data, beregner bank, gratis transfers, salgspriser og chips fra din offentlige FPL-historik, efterkontrollerer færdige runder, gemmer en kørsel med hver model og skriver en kort anbefaling i `artifacts/autopilot/briefing.md`. De sidste 36 timer før deadline henter den også odds, ét opslag pr. kørsel, med din egen nøgle til The Odds API (`ODDS_API_KEY` i `.env`). Uden nøgle eller odds regnes der videre uden. Den gør kun noget, når det er nødvendigt, og logger aldrig ind på FPL. Transfers, du har lavet efter seneste deadline, kan den ikke se: ret i så fald holdet på siden **Justér** og tryk **Gem hold**, så bruges det.
+`make autopilot` klarer rutinen herunder: henter data, beregner bank, gratis transfers, salgspriser og chips fra din offentlige FPL-historik, efterkontrollerer færdige runder, gemmer en kørsel med hver model og skriver en kort anbefaling i `artifacts/autopilot/briefing.md`. De sidste 36 timer før deadline henter den også odds, ét opslag pr. kørsel, med din egen nøgle til The Odds API (`ODDS_API_KEY` i `.env`). Uden nøgle eller odds regnes der videre uden. Den gør kun noget, når det er nødvendigt, og logger aldrig ind på FPL. Transfers, du har lavet efter seneste deadline, kan den ikke se: skriv dem ind på siden **Justér**, så bruges de.
 
 Den kan også køre på GitHub, så Mac'en kan være slukket, og rådet kommer som mail. Se [autopiloten i skyen](notes/cloud_autopilot.md).
 
@@ -28,18 +28,18 @@ Den kan også køre på GitHub, så Mac'en kan være slukket, og rådet kommer s
 - **Udvikling:** sæsonen runde for runde, tidligere sæsoner, og om modellen har haft ret.
 - **Dokumentation:** hvordan modellen virker, hvad der er testet, og formlerne bag.
 
-Siderne henter og beregner intet selv; autopiloten holder dem opdateret. Fire værktøjer har ingen plads i menuen: **Lang plan** åbnes fra Mit hold, starter med ugens råd og ser op til 10 runder frem, med og uden Wildcard (`?vis=langplan`, se [notatet](notes/long_plan.md)). **Sammenlign spillere** åbnes fra Mit hold eller fra en spillers kort og viser op til tre spilleres point indtil nu, modellens gamle gæt og de kommende runder (`?vis=sammenlign`). **Justér** åbnes nederst på Mit hold under status (`?vis=juster`), og **Analyse og eksperimenter** på http://127.0.0.1:8501/?vis=analyse.
+Siderne henter og beregner intet selv; autopiloten holder dem opdateret. Fem værktøjer har ingen plads i menuen: **Lang plan** åbnes fra Mit hold, starter med ugens råd og ser op til 10 runder frem, med og uden Wildcard (`?vis=langplan`, se [notatet](notes/long_plan.md)). **Sammenlign spillere** åbnes fra Mit hold eller fra en spillers kort og viser op til tre spilleres point indtil nu, modellens gamle gæt og de kommende runder (`?vis=sammenlign`). **Justér** åbnes nederst på Mit hold under status (`?vis=juster`): skriv en transfer ind, du allerede har lavet, eller få et nyt råd med dine egne ønsker. Derfra åbnes **Alle indstillinger**, den fulde planlægger (`?vis=planlaeg`), og **Analyse og eksperimenter** på http://127.0.0.1:8501/?vis=analyse.
 
 ## Arbejdsgang hver runde
 
-1. **Hent data.** Når forrige runde er færdigspillet og FPL har bekræftet resultaterne, hent frisk data med knappen **Hent seneste data** på **Justér**, eller fra terminalen:
+1. **Hent data.** Når forrige runde er færdigspillet og FPL har bekræftet resultaterne, hent frisk data med **Beregn nyt råd** på **Justér** eller **Hent seneste data** under **Alle indstillinger**, eller fra terminalen:
 
    ```bash
    .venv/bin/python scripts/capture_all_players.py --season 2026-2027 --request-interval 0.5
    ```
 
-2. **Opdatér dit hold.** På **Justér**: hent holdet med dit hold-ID, kontrollér de beregnede tal, ret transfers, du har lavet siden sidste deadline, og tryk **Gem hold**.
-3. **Planlæg og sammenlign.** Vælg horisont og tryk **Sammenlign transferforslag**. Resultatet viser den anbefalede handling, den forventede gevinst mod at beholde holdet og opstillingen.
+2. **Opdatér dit hold.** På **Justér**: hent holdet med dit hold-ID, og skriv de transfers ind, du har lavet siden sidste deadline.
+3. **Beregn.** Tryk **Beregn nyt råd**. Resultatet vises på **Mit hold**.
 4. **Gem før deadline.** Den sidste gemte kørsel før deadline er den, der tæller i evalueringen. Autopiloten gemmer også kørsler med de tidligere modeller, så de kan sammenlignes.
 5. **Efterkontrollér.** Når runden er færdig, sammenligner autopiloten den gemte prognose med de faktiske udfald, og resultatet vises på **Udvikling**. I hånden: **Efter runden** på analysesiden.
 
