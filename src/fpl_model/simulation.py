@@ -86,7 +86,8 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
         raise ValueError("Return assumptions require the experimental live model")
     if set(role_overrides)-{p["id"] for p in data["players"]}:raise ValueError("Unknown role player")
     availability_overrides = availability_overrides or {}
-    if retrospective and availability_overrides:
+    if retrospective and availability_overrides and not data.get('status_at'):
+        # A replay may only use the status FPL itself showed before that deadline.
         raise ValueError('Manual availability cannot enter historical evaluation')
     if any(type(pid) is not int or pid not in {p['id'] for p in data['players']}
            or isinstance(v,bool) or not isinstance(v,(float,int)) or not np.isfinite(v) or not 0<=v<=1
@@ -105,7 +106,7 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
     params = {}; explanations = {}; original_params = {}; match_audit=[]
     strength = None; ahead = 0
     v4 = None; pending = []
-    if evolution and evolution.minutes_method in ('minutes_v3','model_v4'):
+    if evolution and evolution.minutes_method in ('minutes_v3','model_v4','model_v5'):
         from fpl_model.minutes_v3 import apply_minutes_v3
         from fpl_model.team_strength import fit_strength, fixture_means
         strength = fit_strength(histories,past)
@@ -117,7 +118,7 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
             if market['event']!=origin: raise ValueError('Odds must belong to the first forecast round')
             moved = carried(strength,market,data['fixtures'])
     elif market is not None:
-        raise ValueError('The odds blend builds on model v3 and v4 only')
+        raise ValueError('The odds blend builds on model v3, v4 and v5 only')
     rows_by_player = {}
     for r in histories: rows_by_player.setdefault(r['player_id'],[]).append(r)
     if evolution:
@@ -128,10 +129,11 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
         priors=(build_role_priors(pool,histories,past,config,evolution)
                 if evolution.minutes_method=='role_transitions_v2' else
                 minutes_v2_priors(pool,histories,past,config)
-                if evolution.minutes_method in ('minutes_v2','minutes_v3','model_v4') else
+                if evolution.minutes_method in ('minutes_v2','minutes_v3','model_v4','model_v5') else
                 position_priors(pool,histories,past,config))
-    if evolution and evolution.minutes_method=='model_v4':
+    if evolution and evolution.minutes_method in ('model_v4','model_v5'):
         from fpl_model.model_v4 import Forecast, draw
+        if evolution.minutes_method=='model_v5': from fpl_model.model_v5 import Forecast
         # Team-mates outside this forecast still compete for the same places.
         squad = data.get('role_prior_players',players)
         whole = {p['id'] for p in squad if history_window(rows_by_player.get(p['id'],[]),past,p['team'])['usable']}
@@ -149,7 +151,7 @@ def simulate(data, event, config, *, draws=3000, seed=None, retrospective=False,
         if not coverage['usable']:
             par['fallbacks']=sorted(set(par['fallbacks']+[coverage['state']]))
         if evolution:
-            if evolution.minutes_method in ('minutes_v3','model_v4'):
+            if evolution.minutes_method in ('minutes_v3','model_v4','model_v5'):
                 apply_minutes_v3(par,own if coverage['usable'] else [],priors[p['element_type']],ahead=ahead)
                 if v4: v4.apply_minutes(par,p['id'])
             elif evolution.minutes_method=='minutes_v2':

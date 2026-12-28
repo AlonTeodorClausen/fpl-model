@@ -76,6 +76,18 @@ def load_season(root, season, first_event=1):
                 by_player=dict(by_player), by_round=dict(by_round), has_defence=has_defence)
 
 
+def load_status(root, season):
+    """FPL's status for every player shortly before each deadline (scripts/fetch_status_history.py)."""
+    rows = pd.read_csv(Path(root)/'status/status.csv', dtype=str, keep_default_na=False)
+    out = {}
+    for r in rows[rows.season == season].to_dict('records'):
+        at, players = out.setdefault(int(r['event']), (r['observed_at'], {}))
+        chance = r['chance_of_playing_next_round']
+        players[int(r['player_id'])] = dict(status=r['status'], chance_of_playing_next_round=float(chance) if chance else None,
+                                            news=r['news'], news_added=r['news_added'] or None)
+    return out
+
+
 def from_snapshot(data):
     """The finished rounds of the running season from an official snapshot, in the same shape as `load_season`."""
     done = {e['id'] for e in data['events'] if e.get('finished')}
@@ -122,18 +134,38 @@ def origin_view(data, event):
         players.append(dict(p, team=team, now_cost=(now or own)[-1]['price'], can_select=now is not None))
         if len(own) >= 2 and history_window(own, past, team)['usable']:
             usable.add(p['id'])
+    known_status = {}
+    if 'status' in data:
+        observed_at, saved = data['status'][event]
+        if utc(observed_at) >= deadline:
+            raise ValueError('Status er gemt efter deadline.')
+        players = [dict(p, **saved.get(p['id'], {})) for p in players]
+        known_status = dict(status_at=observed_at)
     return dict(season=data['season'], event=event, as_of_at=deadline.isoformat(), events=data['events'],
                 fixtures=fixtures, histories=histories, players=players, role_prior_players=players,
-                usable=usable, defensive_points=data['has_defence'])
+                usable=usable, defensive_points=data['has_defence'], **known_status)
 
 
 def forecast(view, event, config, *, draws, seed, evolution=None, only_usable=True, market=None):
-    """Forecast one round (this one or a later one) from what the view knows."""
+    """Forecast one round (this one or a later one) from what the view knows.
+
+    With saved status, the models before v5 get FPL's percentages the way the app gives them.
+    """
     if event < view['event']:
         raise ValueError('En prognose kan ikke laves for en runde før udgangspunktet.')
     players = [p for p in view['players'] if not only_usable or p['id'] in view['usable']]
+    factors = {}
+    if view.get('status_at') and not (evolution and evolution.minutes_method == 'model_v5'):
+        factors = app_factors(players, event > view['event'])
     return simulate(dict(view, players=players), event, config, draws=draws, seed=seed+event,
-                    retrospective=True, evolution=evolution, market=market)
+                    retrospective=True, evolution=evolution, market=market, availability_overrides=factors)
+
+
+def app_factors(players, later):
+    """FPL's chance of playing; a 75 % doubt is over after the first round (`short_doubt_next_gw`)."""
+    from fpl_model.status_signals import chance_of
+    return {p['id']: 1. if later and p['status'] == 'd' and chance == .75 else chance
+            for p in players if 'status' in p for chance in (chance_of(p),) if chance < 1}
 
 
 def load_odds(root, season):
@@ -164,9 +196,10 @@ def is_regular(rows):
     return len(minutes) >= 2 and np.mean(minutes) >= 60 and np.mean([m > 0 for m in minutes]) >= .75
 
 
-def evaluate_round(data, event, config, models, *, draws=1000, seed=42):
-    """Score every model on exactly the same players in one round."""
+def evaluate_round(data, event, config, models, *, draws=1000, seed=42, ahead=0):
+    """Score every model on exactly the same players in one round, forecast `ahead` rounds earlier."""
     view = origin_view(data, event)
+    origin, event = event, event+ahead
     scheduled = defaultdict(set)
     for f in data['fixtures']:
         if f['event'] == event:
@@ -179,7 +212,7 @@ def evaluate_round(data, event, config, models, *, draws=1000, seed=42):
         target = data['by_round'].get((p['id'], event), [])
         if not target or {r['fixture_id'] for r in target} != scheduled[p['team']]:
             continue  # moved club or blank round
-        own = [r for r in data['by_player'][p['id']] if r['event'] < event and utc(r['kickoff_time']) < utc(view['as_of_at'])]
+        own = [r for r in data['by_player'][p['id']] if r['event'] < origin and utc(r['kickoff_time']) < utc(view['as_of_at'])]
         actual, minutes = outcome(data, p['id'], event)
         row = dict(season=data['season'], event=event, player_id=p['id'], position=p['element_type'],
                    regular=bool(is_regular(own)), actual=actual, minutes=minutes,
