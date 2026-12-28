@@ -148,6 +148,41 @@ def test_card_and_pitch_escape_names_and_mark_new_and_captain():
     assert 'ingen kamp' in html and 'LIV (H)' in html and '75 %' in html and 'Målmand' in html
 
 
+def test_a_nearly_as_good_choice_is_found_and_described():
+    from fpl_model.ui.decision_summary import runner_up
+    def plan(plan_id, objective, out=(), into=(), chip=None, **more):
+        return dict(plan_id=plan_id, objective=objective, steps=[{'event': 18, 'out': list(out), 'in': list(into), 'chip': chip}], **more)
+    keep, sell = plan('first_0', 50.), plan('first_1', 49.6, [1], [2])
+    saved = lambda chosen, *plans: dict(recommendation=dict(plan_id=chosen), packages=list(plans))
+    # Another plan with the same move this round is not another choice, and a hypothetical plan is not an offer.
+    other = runner_up(saved('first_0', keep, plan('hold', 49.9), plan('guess', 49.8, [3], [4], hypothetical=True), sell))
+    assert other['out'] == [1] and other['in'] == [2] and other['behind'] == pytest.approx(.4)
+    assert runner_up(saved('first_0', keep, plan('first_1', 49., [1], [2]))) is None
+    assert runner_up(saved('first_0', keep)) is None
+    assert runner_up(saved('a', plan('a', 50., [1], [2], 'free_hit'), plan('b', 49.9, [1], [3], 'free_hit'))) is None
+
+    names = lambda ids: [{1: 'Gammel', 2: '<b>', 3: 'Tredje'}[i] for i in ids]
+    note = lambda other, chip=None: home.close_note(other, names=names, chip=chip, event=18, last_event=21)
+    assert 'At sælge Gammel og købe <b> ventes at give 0,4 point mindre over GW18–21' in note(other)
+    assert 'At beholde holdet ventes at give lige så mange point' in note(dict(other, behind=.01, out=[], **{'in': []}))
+    assert 'At bruge Bench Boost ventes' in note(dict(other, out=[], chip='bench_boost', **{'in': []}))
+    assert 'At gemme Free Hit ventes' in note(dict(other, out=[], **{'in': []}), 'free_hit')
+    assert 'og købe <b> og gemme Free Hit ventes' in note(other, 'free_hit')
+
+    decision = dict(event=18, count=0, out=[], **{'in': []}, next_gw_gain=0., horizon_gain=6., bank_after=2)
+    card = lambda **more: home.card_html(decision, names=names, captain='C', last_event=21, days_left='', deadline='', **more)
+    assert 'tæt på lige' in card(other=other) and '&lt;b&gt;' in card(other=other) and '<b>' not in card(other=other)
+    assert 'home-note' not in card()
+
+
+def test_a_missing_last_run_is_noticed_an_hour_late():
+    at = lambda text: home.utc(f'2026-12-29T{text}:00Z')
+    deadline = '2026-12-29T18:00:00Z'  # the last planned run is at 13:00
+    assert not home.last_run_missing('2026-12-28T12:07:00Z', deadline, at('13:59'))
+    assert home.last_run_missing('2026-12-28T12:07:00Z', deadline, at('14:00'))
+    assert not home.last_run_missing('2026-12-29T13:31:00Z', deadline, at('17:00'))
+
+
 def test_opponents_cover_double_and_blank_rounds():
     games = [dict(event=17, team_h=1, team_a=2, kickoff_time='b'), dict(event=17, team_h=3, team_a=1, kickoff_time='a')]
     clubs = {1: 'AAA', 2: 'BBB', 3: 'CCC'}
