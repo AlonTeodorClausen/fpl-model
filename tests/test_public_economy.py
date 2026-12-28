@@ -80,7 +80,7 @@ def test_import_fills_the_draft_only_when_the_history_reconciles(tmp_path):
 
     def run(name, public):
         session = session_for(*(response(json.dumps(x).encode()) for x in (boot, entry, picks, public, [])))
-        return capture_team('3533723', tmp_path/name, session=session, clock=lambda: NOW, with_economy=True)
+        return capture_team('1234567', tmp_path/name, session=session, clock=lambda: NOW, with_economy=True)
 
     draft = make_draft(run('ok', history), data)
     assert (draft['bank'], draft['free_transfers'], draft['transfers_made']) == (7, 2, 0)

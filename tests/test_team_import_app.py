@@ -17,7 +17,7 @@ def prepare(monkeypatch,tmp_path):
     data=data_source.load_data(None)
     boot,entry,picks=payloads()
     for p in data['players']:p['code']=10000+p['id']
-    result=dict(entry_id=3533723,name='Example Team',event=5,season='2026-2027',
+    result=dict(entry_id=1234567,name='Example Team',event=5,season='2026-2027',
                 observed_at='2026-09-13T12:00:00+00:00',deadline_at='2026-09-01T10:00:00+00:00',
                 bank_at_deadline=7,picks=picks['picks'],players=[p for p in boot['elements'] if p['id'] in {r['element'] for r in picks['picks']}],
                 snapshot_id='mock-snapshot',snapshot_path=str(tmp_path/'raw/mock-snapshot'))
@@ -37,15 +37,15 @@ def test_import_preview_prefills_estimated_sales_but_requires_current_bank_and_t
     path.unlink()
     app=planner_app(APP).run()
     assert calls==[]
-    app.text_input(key='team_import_id').set_value('3533723')
+    app.text_input(key='team_import_id').set_value('1234567')
     button(app,'Hent hold fra FPL').click().run()
-    assert not app.exception and calls==['3533723']
+    assert not app.exception and calls==['1234567']
     preview=next(e for e in app.expander if e.label=='Se de 15 spillere fra FPL')
     assert not preview.proto.expanded
     assert any(len(t.value)==15 and 'Aktuel listepris £m' in t.value for t in app.dataframe)
     assert not path.exists() and number(app,'Bank (£m)').value is None
     button(app,'Brug dette hold').click().run()
-    assert not app.exception and calls==['3533723']
+    assert not app.exception and calls==['1234567']
     assert number(app,'Bank (£m)').value is None
     assert number(app,'Salgsværdi målmand 1 (£m)').value is not None
     assert number(app,'Resterende gratis transfers').value is None
@@ -69,7 +69,7 @@ def test_import_preview_prefills_estimated_sales_but_requires_current_bank_and_t
 def test_explicit_reuse_save_and_reload_preserves_import_provenance(monkeypatch,tmp_path):
     _,calls,path,_=prepare(monkeypatch,tmp_path)
     app=planner_app(APP).run()
-    app.text_input(key='team_import_id').set_value('3533723')
+    app.text_input(key='team_import_id').set_value('1234567')
     button(app,'Hent hold fra FPL').click().run()
     next(w for w in app.checkbox if w.label.startswith('Bevar mine')).check().run()
     button(app,'Brug dette hold').click().run()
@@ -79,10 +79,10 @@ def test_explicit_reuse_save_and_reload_preserves_import_provenance(monkeypatch,
     assert not app.exception
     saved=load_profile(path)
     assert saved['players']==profile()['players']
-    assert saved['import_provenance']['entry_id']==3533723
+    assert saved['import_provenance']['entry_id']==1234567
     app=planner_app(APP).run()
-    assert app.text_input(key='team_import_id').value=='3533723'
-    assert calls==['3533723']
+    assert app.text_input(key='team_import_id').value=='1234567'
+    assert calls==['1234567']
 
 
 def test_saved_stale_sale_is_repaired_only_in_editor_until_save(monkeypatch,tmp_path):
@@ -103,7 +103,7 @@ def test_manual_sale_correction_clears_only_that_estimate(monkeypatch,tmp_path):
     result,_,path,_=prepare(monkeypatch,tmp_path)
     path.unlink()
     app=planner_app(APP).run()
-    app.text_input(key='team_import_id').set_value('3533723')
+    app.text_input(key='team_import_id').set_value('1234567')
     button(app,'Hent hold fra FPL').click().run()
     button(app,'Brug dette hold').click().run()
     number(app,'Salgsværdi målmand 1 (£m)').set_value(4.4)
@@ -120,7 +120,7 @@ def test_manual_sale_correction_clears_only_that_estimate(monkeypatch,tmp_path):
 def test_failed_fetch_clears_preview_but_not_local_team(monkeypatch,tmp_path):
     _,calls,path,importer=prepare(monkeypatch,tmp_path);before=path.read_bytes()
     app=planner_app(APP).run()
-    app.text_input(key='team_import_id').set_value('3533723')
+    app.text_input(key='team_import_id').set_value('1234567')
     button(app,'Hent hold fra FPL').click().run()
     def fail(*a,**k):raise ValueError('FPL svarede HTTP 503.')
     monkeypatch.setattr(importer,'capture_team',fail)
@@ -134,7 +134,7 @@ def test_mismatched_player_identity_prevents_applying_import(monkeypatch,tmp_pat
     result,_,path,_=prepare(monkeypatch,tmp_path);before=path.read_bytes()
     result['players'][0]['code']+=1
     app=planner_app(APP).run()
-    app.text_input(key='team_import_id').set_value('3533723')
+    app.text_input(key='team_import_id').set_value('1234567')
     button(app,'Hent hold fra FPL').click().run()
     assert not app.exception and any('identitet' in e.value for e in app.error)
     assert not any(b.label=='Brug dette hold' for b in app.button)

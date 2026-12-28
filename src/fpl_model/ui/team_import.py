@@ -12,7 +12,7 @@ def render_import(data,root,apply_draft,*,guest=False):
     st.markdown('**Hent dit hold fra FPL**')
     known=st.session_state.get('team_draft',{}).get('import_provenance',{})
     value=st.text_input('Hold-ID eller FPL-link',value=str(known.get('entry_id','')),
-                        placeholder='Fx 3533723',key='team_import_id',
+                        placeholder='Fx 1234567',key='team_import_id',
                         help='Find ID’et i adressen på FPL’s pointside. Offentlige hold kræver ikke login.')
     if st.button('Hent hold fra FPL',type='primary'):
         st.session_state.pop('team_import_preview',None)

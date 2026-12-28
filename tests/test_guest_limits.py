@@ -78,10 +78,10 @@ def test_guest_ui_blocks_repeated_import_before_a_second_network_capture(monkeyp
 
     monkeypatch.setattr(importer, 'capture_team', capture)
     app = planner_app(str(Path(__file__).resolve().parents[1] / 'app.py')).run(timeout=30)
-    next(w for w in app.text_input if w.label == 'Hold-ID eller FPL-link').set_value('3533723')
+    next(w for w in app.text_input if w.label == 'Hold-ID eller FPL-link').set_value('1234567')
     next(b for b in app.button if b.label == 'Hent hold fra FPL').click().run(timeout=30)
     next(b for b in app.button if b.label == 'Hent hold fra FPL').click().run(timeout=30)
-    assert calls == ['3533723']
+    assert calls == ['1234567']
     assert any('vent' in w.value for w in app.warning)
 
 
