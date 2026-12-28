@@ -214,7 +214,7 @@ def test_the_page_calculates_only_on_request_and_never_replaces_the_advice(monke
     app.run(timeout=30)
     assert calls == ['prognose']                       # opening the page again only reads the saved plan
     assert 'Dine chips' in [s.value for s in app.subheader] and not app.warning
-    assert html.count('<li class="chip-card') == 8
+    assert html.count('<li class="chip-card') == 4 and html.count('<section class="chip-idea') == 4 and 'season-line' in html
     # New advice on Mit hold: the page says that the plan is out of date and calculates only when asked.
     first = saved['plans'][0]['steps'][0]
     new = dict(created_at='2026-12-29T09:00:00Z', event=first['event'], last_event=first['event'], text='sælg A, køb B, anfører C',

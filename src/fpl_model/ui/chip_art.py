@@ -8,6 +8,7 @@ from functools import lru_cache
 from html import escape
 from pathlib import Path
 
+from fpl_model.chip_options import FIRST, LAST, SURE, TESTED, name_of
 from fpl_model.chips import CHIPS, LABELS, normalize_chip_inventory
 
 ART = Path(__file__).with_name('art')
@@ -75,3 +76,33 @@ def cards_html(cards, title):
     return (f'<ul class="chip-row" aria-label="Chips, {escape(title)}">'
             + ''.join(f'<li class="chip-card chip-{chip} is-{state}">{art_html()}<strong>{LABELS[chip]}</strong>'
                       f'<small>{SHORT[chip]}</small><b>{escape(label)}</b></li>' for chip, state, label in cards)+'</ul>')
+
+
+def season_html(picks, special, first):
+    """GW20–38 as a line: which rounds may be special, and a drawing where each chip is suggested."""
+    chip_at, kind_at = {events: chip for chip, events in picks.items()}, {}
+    for row in special:
+        kind_at.update({e: row['kind'] for e in row['events']})
+    cells, event = [], first
+    while event <= LAST:
+        events, chip = next(((r, c) for r, c in chip_at.items() if r[0] == event), ((event,), None))
+        kind = kind_at.get(event)
+        what = [LABELS[chip]] if chip else []
+        what += [{'blank': 'nogle klubber mangler kamp', 'double': 'nogle klubber kan spille to gange'}[kind]] if kind else []
+        cells.append(f'<li class="{f"has-chip chip-{chip}" if chip else ""} {f"is-{kind}" if kind else ""}" style="grid-column:span {len(events)}" title="{escape(name_of(events)+(": "+", ".join(what) if what else ""))}">'
+                     f'{art_html() if chip else ""}<b>{events[0] if len(events) == 1 else f"{events[0]}–{events[-1]}"}</b>'
+                     + (f'<small>{LABELS[chip]}</small>' if chip else '')+'</li>')
+        event = events[-1]+1
+    return (f'<ol class="season-line" aria-label="GW{first} til GW{LAST}">{"".join(cells)}</ol>'
+            '<p class="season-key"><span class="is-blank">Nogle klubber mangler kamp</span><span class="is-double">Nogle klubber kan spille to gange</span></p>')
+
+
+def ideas_html(found, picks):
+    """Two or three possible rounds per chip, the suggestion first, and what the chip gave in the test."""
+    order = sorted(found, key=lambda c: picks.get(c, (LAST+1,)))
+    row = lambda chip, o: (f'<li class="{"is-pick" if o["events"] == picks.get(chip) else ""}"><b>{name_of(o["events"])}</b>'
+                           f'<i class="sure-{o["sure"]}">{SURE[o["sure"]]}</i><p>{escape(o["text"])}</p></li>')
+    return '<div class="chip-ideas">'+''.join(
+        f'<section class="chip-idea chip-{chip}" aria-label="{LABELS[chip]}"><header>{art_html()}<strong>{LABELS[chip]}</strong><small>{SHORT[chip]}</small></header>'
+        + (f'<ol>{"".join(row(chip, o) for o in found[chip])}</ol>' if found[chip] else '<p class="chip-none">Ingen oplagt runde lige nu. Rådet kommer på Mit hold, før den udløber.</p>')
+        + f'<footer>I vores test: {escape(TESTED[chip])}</footer></section>' for chip in order)+'</div>'

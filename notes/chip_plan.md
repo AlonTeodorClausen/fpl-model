@@ -35,4 +35,4 @@ Chips i første sæsonhalvdel forsvinder efter GW19, i anden halvdel efter GW38.
 3. En chips værdi er planen med den minus samme plan uden den, hvor transfers må tilpasse sig i begge.
 4. Spillere, der er mindst lige så dyre og højst lige så gode i alle runder som spillere fra fem andre klubber, udelades i chipberegningen. Uden det nåede beregningen ikke et svar på 30 sekunder. Kontrolleret på GW17 med tre og otte klubber: samme målværdi i alle seks planer.
 
-**Ikke dækket:** chips i anden halvdel (GW20–38) får først råd, når GW38 er inden for horisonten. De bør oftest bruges i dobbelt- og tomme runder, og ingen er meldt ud endnu.
+**Ikke dækket:** chips i anden halvdel (GW20–38) får først råd, når GW38 er inden for horisonten. Indtil da viser Lang plan gode muligheder for hver chip, se `notes/chip_options.md`.
