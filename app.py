@@ -28,6 +28,9 @@ elif tool == 'juster' or (guest and page == 'Mit hold'):
     # Guests have no saved advice, so their Mit hold is the full planner.
     from fpl_model.ui.my_team import render
     render()
+elif tool == 'langplan':
+    from fpl_model.ui.long_plan import render
+    render()
 elif page == 'Mit hold':
     from fpl_model.ui.home import render
     render()

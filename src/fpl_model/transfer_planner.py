@@ -103,12 +103,13 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
         if key in seen or key[0] not in {p['id'] for p in data['players']} or key[1] not in events:raise ValueError('Unknown/duplicate role assumption')
         seen.add(key)
     events = sorted(events)
-    if not 1 <= len(events) <= 4 or events != list(range(events[0], events[0]+len(events))):
-        raise ValueError('Vælg 1–4 sammenhængende gameweeks.')
+    from fpl_model.optimizer.transfer_sequences import MAX_ROUNDS
+    if not 1 <= len(events) <= MAX_ROUNDS or events != list(range(events[0], events[0]+len(events))):
+        raise ValueError(f'Vælg 1–{MAX_ROUNDS} sammenhængende gameweeks.')
     origin = utc(origin_at)
     from fpl_model.availability import validate_assumptions, resolve_horizon_availability
     availability=validate_assumptions(availability,{p['id'] for p in data['players']},events,origin)
-    resolved,derived=resolve_horizon_availability(data['players'],events,availability,origin,availability_policy)
+    resolved,derived=resolve_horizon_availability(data['players'],events,availability,origin,availability_policy,data['fixtures'])
     if utc(data['as_of_at']) > origin:
         raise ValueError('Officielle data er hentet efter prognosetidspunktet.')
     official = {e['id']: e for e in data['events']}
@@ -187,7 +188,7 @@ def forecast_bundle(data, events, config, *, origin_at, cache_root, draws=3000, 
         metadata['availability_policy']='explicit_gw_overrides_else_current_factor'
     if availability_policy!='hold_current':
         metadata.setdefault('base_model_version',metadata['model_version'])
-        metadata['model_version']+='__short_doubt_scenario_v1'
+        metadata['model_version']+='__short_doubt_scenario_v1' if availability_policy=='short_doubt_next_gw' else '__return_dates_v1'
         metadata['availability_policy']=availability_policy
     bundle = dict(cache_key=key, events=events, metadata=metadata, players=data['players'],
                   season=data.get('season','2026-2027'), rows={}, coverage={}, explanations={})

@@ -28,7 +28,7 @@ Den kan også køre på GitHub, så Mac'en kan være slukket, og rådet kommer s
 - **Udvikling:** sæsonen runde for runde, tidligere sæsoner, og om modellen har haft ret.
 - **Dokumentation:** hvordan modellen virker, hvad der er testet, og formlerne bag.
 
-Siderne henter og beregner intet selv; autopiloten holder dem opdateret. To værktøjer har ingen plads i menuen: **Justér** åbnes nederst på Mit hold under status (`?vis=juster`), og **Analyse og eksperimenter** på http://127.0.0.1:8501/?vis=analyse.
+Siderne henter og beregner intet selv; autopiloten holder dem opdateret. Tre værktøjer har ingen plads i menuen: **Lang plan** åbnes fra Mit hold og ser op til 10 runder frem, med og uden Wildcard (`?vis=langplan`, se [notatet](notes/long_plan.md)). **Justér** åbnes nederst på Mit hold under status (`?vis=juster`), og **Analyse og eksperimenter** på http://127.0.0.1:8501/?vis=analyse.
 
 ## Arbejdsgang hver runde
 

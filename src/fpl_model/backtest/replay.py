@@ -65,24 +65,27 @@ def solve(rows, event, season, sales, bank, free, count):
     return optimize_sequence({event: rows}, profile, first_count=count, max_per_gw=MAX_TRANSFERS, max_total=MAX_TRANSFERS)
 
 
-def play(season, squad, bank, views, forecasts, actual, *, transfers=True, saved_value=0., squads=None):
+def play(season, squad, bank, views, forecasts, actual, *, transfers=True, saved_value=0., squads=None,
+         horizon=HORIZON, first=None, last=None, free=1):
     """One team through the season. forecasts[event][target][player_id] = expected points.
 
     saved_value: points a free transfer must beat to be used instead of saved.
     A sixth transfer cannot be saved, so the first one is free at the cap of five.
     squads: a dict to fill with each round's prices paid and bank, after transfers.
+    horizon: rounds the transfers look ahead; first/last: the rounds played.
     """
-    pool = {p['id']: p for p in views[FIRST_EVENT]['players']}
+    first, last = first or FIRST_EVENT, last or LAST_EVENT
+    pool = {p['id']: p for p in views[first]['players']}
     paid = {i: pool[i]['now_cost'] for i in squad}
-    free, total, weeks, moves = 1, 0., [], []
-    for event in range(FIRST_EVENT, LAST_EVENT+1):
+    total, weeks, moves = 0., [], []
+    for event in range(first, last+1):
         view = views[event]
         pool = {p['id']: p for p in view['players']}
-        targets = [t for t in range(event, min(event+HORIZON, LAST_EVENT+1))]
-        horizon = {i: sum(forecasts[event][t].get(i, 0.) for t in targets) for i in forecasts[event][event]}
+        targets = [t for t in range(event, min(event+horizon, LAST_EVENT+1))]
+        ahead = {i: sum(forecasts[event][t].get(i, 0.) for t in targets) for i in forecasts[event][event]}
         used = 0
         if transfers:
-            rows = prune(table(view, horizon, paid), paid)
+            rows = prune(table(view, ahead, paid), paid)
             sales = {i: selling_price(paid[i], pool[i]['now_cost']) for i in paid}
             plans = []
             for count in range(min(free, MAX_TRANSFERS)+1):
@@ -95,8 +98,8 @@ def play(season, squad, bank, views, forecasts, actual, *, transfers=True, saved
             step = plan['steps'][0]
             points = lambda i: sum(actual[t].get(i, (0, 0))[0] for t in targets)
             if used:
-                moves.append(dict(event=event, count=used, expected=sum(horizon.get(i, 0.) for i in step['in'])
-                                  - sum(horizon.get(i, 0.) if pool[i]['can_select'] else 0. for i in step['out']),
+                moves.append(dict(event=event, count=used, expected=sum(ahead.get(i, 0.) for i in step['in'])
+                                  - sum(ahead.get(i, 0.) if pool[i]['can_select'] else 0. for i in step['out']),
                                   realized=sum(map(points, step['in']))-sum(map(points, step['out'])),
                                   gone=any(not pool[i]['can_select'] for i in step['out'])))
             for i in step['out']:
