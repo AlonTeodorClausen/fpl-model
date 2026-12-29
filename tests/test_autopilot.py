@@ -185,7 +185,7 @@ def test_matches_that_are_over_count_before_fpl_confirms_them_but_not_a_match_be
     assert 'foreløbige' in briefing(state(unconfirmed_matches=10)) and 'foreløbige' not in briefing(state())
 
 
-def test_a_failing_trial_model_never_costs_the_user_the_advice(tmp_path, monkeypatch):
+def test_a_failing_trial_model_or_review_never_costs_the_user_the_advice(tmp_path, monkeypatch):
     from fpl_model.saved_reports import ADVICE_MODEL, TRIAL_MODELS
     deadline = (datetime.now(timezone.utc)+timedelta(hours=60)).isoformat()
     source = dict(snapshot_id='s', snapshot_path='p', manifest_sha256='m', available_at='t')
@@ -215,3 +215,13 @@ def test_a_failing_trial_model_never_costs_the_user_the_advice(tmp_path, monkeyp
     monkeypatch.setattr(autopilot, 'forecast_bundle', failing((ADVICE_MODEL,)))
     with pytest.raises(ValueError, match='i stykker'):
         autopilot.run(tmp_path, entry_id=1, force=True, log=log.append)
+
+    # A round that cannot be scored is only looked back on; it is said in the log and tried again next time.
+    empty = dict(n=0, points=None, minutes=None, by_history_group=dict(regular=dict(n=0, points=None, minutes=None)))
+    unscored = dict(events={'17': dict(model=empty, reference=empty)}, team_comparison=dict(per_gw=[]))
+    monkeypatch.setattr(autopilot, 'forecast_bundle', failing(()))
+    monkeypatch.setattr(autopilot, 'pending_reviews', lambda *a: [dict(path='p', event=17, model=ADVICE_MODEL)])
+    monkeypatch.setattr(autopilot, 'review_forecast', lambda *a, **k: (None, unscored))
+    state = autopilot.run(tmp_path, entry_id=1, force=True, log=log.append)
+    assert state['reviews'] == [] and state['forecasts'][0]['model'] == ADVICE_MODEL
+    assert any('kunne ikke gøres op: ValueError: ingen endelige' in line for line in log)

@@ -221,6 +221,8 @@ def review_summary(result, event, model):
     """The few numbers the briefing and the protocol log need."""
     scored = result['events'].get(str(event), result['events'].get(event))
     own, reference = scored['model'], scored['reference']
+    if not own['n']:
+        raise ValueError('ingen endelige spillertal endnu')
     plan = next((w for w in result['team_comparison']['per_gw'] if int(w['event']) == event), {})
     regular = own['by_history_group']['regular']
     return dict(event=event, model=model, point_crps=own['points']['crps'], point_mae=own['points']['mae'],
@@ -278,10 +280,13 @@ def run(root, *, entry_id, now=None, force=False, log=print, request_interval=.5
         source = {k: data['input_sources']['history'][k] for k in ('snapshot_id', 'snapshot_path', 'manifest_sha256')}
         source['as_of_at'] = data['input_sources']['history']['available_at']
         for row in pending_reviews(root, context):
-            _, result = review_forecast(row['path'], data['histories'], root/'artifacts/forecast_reviews',
-                                        season=SEASON, context=context, outcome_source=source)
-            reviews.append(review_summary(result, row['event'], row['model']))
-            log(f'Efterkontrolleret GW{row["event"]} · {model_label(row["model"])}')
+            try:
+                _, result = review_forecast(row['path'], data['histories'], root/'artifacts/forecast_reviews',
+                                            season=SEASON, context=context, outcome_source=source)
+                reviews.append(review_summary(result, row['event'], row['model']))
+                log(f'Efterkontrolleret GW{row["event"]} · {model_label(row["model"])}')
+            except Exception as exc:  # looking back must never cost the user the advice; it is tried again next time
+                log(f'GW{row["event"]} · {model_label(row["model"])} kunne ikke gøres op: {type(exc).__name__}: {exc}')
 
         checked, unconfirmed = _now(), count_played(data)
         readiness = assess_deadline_readiness(data, checked)

@@ -188,6 +188,11 @@ def load_current_inputs(context_snapshot, history_snapshot, *, season='2026-2027
                              and old_fixtures.get(f['id'], {}).get('finished')
                              and any(f.get(k) != old_fixtures[f['id']].get(k)
                                      for k in ('team_h_score', 'team_a_score', 'event')))
+    # FPL confirms a round hours after its last match. Rows fetched before that are not final, so they
+    # must be fetched again even when no match has changed.
+    was_confirmed = {e['id'] for e in history['events'] if e.get('finished') and e.get('data_checked')}
+    newly_confirmed = sorted(e['id'] for e in context['events']
+                             if e.get('finished') and e.get('data_checked') and e['id'] not in was_confirmed)
     old_coverage = history['coverage']
     by_id = {p['player_id']: p for p in old_coverage['players']}
     player_coverage = [by_id.get(i, dict(player_id=i, history_rows=None,
@@ -205,9 +210,10 @@ def load_current_inputs(context_snapshot, history_snapshot, *, season='2026-2027
         new_player_ids_without_history=new_ids,
         changed_team_player_ids=changed_team_ids,
         newly_finished_fixture_ids=newly_finished,newly_started_fixture_ids=newly_started,
-        revised_result_fixture_ids=revised_results,
+        revised_result_fixture_ids=revised_results,newly_confirmed_events=newly_confirmed,
         history_refresh_required=bool(missing_ids or old_coverage['quarantined_rows']
-                                      or newly_started or newly_finished or revised_results),
+                                      or newly_started or newly_finished or revised_results
+                                      or newly_confirmed),
         history_snapshot_id=history['snapshot_id'])
     context_ref=_reference(context)
     context['input_sources'] = dict(history=_reference(history), official_context=context_ref,

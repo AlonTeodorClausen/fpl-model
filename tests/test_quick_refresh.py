@@ -8,7 +8,7 @@ from fpl_model.io import SnapshotWriter, verify_snapshot
 from fpl_model.quick_refresh import capture_official_context, latest_history_snapshot, select_history_snapshot, load_current_inputs
 
 
-def _snapshot(root, when, *, history, player_price=50, finished=False, started=False, player_ids=(1,),
+def _snapshot(root, when, *, history, player_price=50, finished=False, confirmed=None, started=False, player_ids=(1,),
               missing_player_ids=(), history_minutes=90, team_name='One'):
     clock=lambda: datetime.fromisoformat(when.replace('Z','+00:00'))
     writer=SnapshotWriter(root,clock=clock)
@@ -24,7 +24,8 @@ def _snapshot(root, when, *, history, player_price=50, finished=False, started=F
                   for i in player_ids],
         teams=[dict(id=1,name=team_name),dict(id=2,name='Two')],
         events=[dict(id=1,deadline_time='2026-10-01T10:00:00Z',finished=True,data_checked=True),
-                dict(id=2,deadline_time='2026-10-20T10:00:00Z',finished=finished,data_checked=finished),
+                dict(id=2,deadline_time='2026-10-20T10:00:00Z',finished=finished if confirmed is None else confirmed,
+                     data_checked=finished if confirmed is None else confirmed),
                 dict(id=3,deadline_time='2026-11-01T10:00:00Z',finished=False,data_checked=False)],
         element_types=[dict(id=i,squad_select=n) for i,n in ((1,2),(2,5),(3,5),(4,3))],
         game_settings=dict(squad_squadsize=15,squad_squadplay=11,squad_team_limit=3))
@@ -104,6 +105,19 @@ def test_newly_finished_match_requires_full_history_and_future_history_rejected(
     late_history=_snapshot(tmp_path/'raw','2026-10-18T10:00:00Z',history=True)
     with pytest.raises(ValueError,match='after official context'):
         load_current_inputs(context,late_history,season='2026-2027')
+
+
+def test_a_round_confirmed_after_its_last_match_requires_the_final_numbers(tmp_path):
+    before=_snapshot(tmp_path/'raw','2026-10-16T10:00:00Z',history=True,finished=True,confirmed=False)
+    same=_snapshot(tmp_path/'raw','2026-10-16T12:00:00Z',history=False,finished=True,confirmed=False)
+    assert load_current_inputs(same,before)['coverage']['history_refresh_required'] is False
+    overnight=_snapshot(tmp_path/'raw','2026-10-17T04:00:00Z',history=False,finished=True)
+    coverage=load_current_inputs(overnight,before)['coverage']
+    assert coverage['newly_finished_fixture_ids']==coverage['revised_result_fixture_ids']==[]
+    assert coverage['newly_confirmed_events']==[2] and coverage['history_refresh_required'] is True
+    after=_snapshot(tmp_path/'raw','2026-10-17T05:00:00Z',history=True,finished=True)
+    later=_snapshot(tmp_path/'raw','2026-10-17T06:00:00Z',history=False,finished=True)
+    assert load_current_inputs(later,after)['coverage']['history_refresh_required'] is False
 
 
 def test_history_selection_uses_latest_complete_capture_not_future_or_context(tmp_path):
