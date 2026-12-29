@@ -139,6 +139,8 @@ def test_card_and_pitch_escape_names_and_mark_new_and_captain():
     card = home.card_html(decision, names=lambda ids: ['<b>'], captain='C', last_event=20, days_left='om 2 dage', deadline='lørdag')
     assert 'køb &lt;b&gt;' in card and '<b>' not in card
     assert '+0,5 point' in card and 'GW17–20' in card and 'tæt på lige' in card
+    paid = home.card_html(dict(decision, first_hits=4), names=lambda ids: ['X'], captain='C', last_event=20, days_left='', deadline='')
+    assert 'Det koster 4 point' in paid and 'koster' not in card
     keep = home.card_html(dict(decision, count=0), names=list, captain='C', last_event=17, days_left='', deadline='')
     assert 'Behold holdet' in keep and 'Gevinst' not in keep
     rows = [dict(player_id=i, name=f'P{i}', position=p, xp=2.) for i, p in enumerate((1, 2, 3, 4, 1), 1)]

@@ -21,6 +21,7 @@ from fpl_model.ui.home import _join, official_data
 from fpl_model.ui.navigation import close_tool, open_tool
 from fpl_model.ui.presentation import da, friendly_time, readiness_message
 
+HITS_TOTAL = 8  # transfers in the plan when extra ones may cost points, as in the test (notes/points_hits.md)
 LINES = {1: 'Målmænd', 2: 'Forsvar', 3: 'Midtbane', 4: 'Angreb'}
 PROBLEMS = (FPLSourceError, SnapshotError, OSError, ValueError, KeyError, RuntimeError)
 
@@ -113,7 +114,7 @@ def newest_data(root, line):
     return official_data(root)
 
 
-def advise(root, *, locked=(), excluded=(), progress=lambda text: None, data=None):
+def advise(root, *, locked=(), excluded=(), hits=False, progress=lambda text: None, data=None):
     """The autopilot's calculation for the advice model, and with odds when the user has chosen them."""
     from fpl_model.chip_planner import plan_chips
     from fpl_model.market_blend import latest_market
@@ -143,8 +144,9 @@ def advise(root, *, locked=(), excluded=(), progress=lambda text: None, data=Non
         progress(f'Sammenligner transfers og chips{with_odds} …')
         limits = dict(max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL, time_limit=SEARCH_SECONDS)
         chips = plan_chips(bundle, profile, **limits)
-        report = compare_sequences(bundle, profile, locked=[i for i in locked if i in owned], excluded=[i for i in excluded if i not in owned],
-                                   chip_plan={int(e): c for e, c in chips['chosen']['chips'].items()} if chips else {}, **limits)
+        report = compare_sequences(bundle, profile, allow_hits=hits, locked=[i for i in locked if i in owned], excluded=[i for i in excluded if i not in owned],
+                                   chip_plan={int(e): c for e, c in chips['chosen']['chips'].items()} if chips else {},
+                                   **dict(limits, max_total=HITS_TOTAL if hits else MAX_TOTAL))
         if chips:
             report['chip_advice'] = chips
         report['input_readiness'] = dict(readiness, explicitly_accepted=False)
@@ -162,12 +164,16 @@ def wishes(root, data, profile):
     left, right = st.columns(2)
     locked = left.multiselect('Må ikke sælges', sorted(owned, key=lambda i: pool[i]['web_name']), **pick)
     excluded = right.multiselect('Må ikke købes', sorted((i for i in pool if i not in owned), key=lambda i: (-pool[i]['now_cost'], pool[i]['web_name'])), **pick)
+    hits = st.toggle('Ekstra transfers må koste 4 point', value=False)
+    if hits:
+        st.caption('I testen gav det 27–51 point mere i tre hele sæsoner, men 15 mindre i den halve sæson, der ikke var brugt før. '
+                   'Gevinsten kom mest fra få runder. Derfor er det slået fra i rådet.')
     if not st.button('Beregn nyt råd', type='primary'):
         return
     with st.status('Regner på et nyt råd. Det tager et par minutter …', expanded=True) as status:
         line = st.empty()
         try:
-            advise(root, locked=locked, excluded=excluded, progress=line.write, data=newest_data(root, line))
+            advise(root, locked=locked, excluded=excluded, hits=hits, progress=line.write, data=newest_data(root, line))
         except PROBLEMS as exc:
             status.update(label='Rådet kunne ikke beregnes', state='error')
             return line.write(str(exc))

@@ -30,3 +30,19 @@ Det er et fingerpeg, ikke et bevis. Reglerne herunder er skrevet, før appens ri
 Resultatet rapporteres, uanset hvad det viser, og reglerne ændres ikke bagefter. Vises også: antal fradrag, gevinst pr. fradrag, de dårligste hold og hvor mange søgninger der ramte tidsgrænsen.
 
 **Begrænsninger:** søgningen stopper 0,2 % fra det bedste og efter 20 sekunder, ens for begge. Ingen chips. Tre af sæsonerne er de samme som i den hurtige måling, så kun 2022/23 er helt frisk.
+
+## Resultat (28. december 2026)
+
+**Afgørelse efter reglen: et valg, der er slået fra.** Kørt én gang med `scripts/points_hits_test.py`, uden ændringer undervejs.
+
+| | Som nu | Med fradrag | Forskel | Bedst for | Dårligste hold | Fradrag pr. hold | Uden de to bedste runder |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2023/24 | 1987 | 2024 | +36 | 8 af 10 | −35 | 15,5 point | −2 |
+| 2024/25 | 2110 | 2137 | +27 | 6 af 10 | −85 | 11,8 point | +6 |
+| 2025/26 | 1924 | 1975 | +51 | 9 af 10 | −10 | 7,5 point | +34 |
+| 2022/23, GW20–38 (frisk) | 1215 | 1201 | −15 | 2 af 10 | −60 | 12,0 point | −42 |
+
+- De tre hele sæsoner: +38 point (95 % +9 til +69). Den friske halve sæson var negativ, og derfor bruges fradrag ikke i rådet.
+- Den hurtige måling viste +81. Med appens rigtige planlægger var gevinsten under det halve.
+- I to af sæsonerne kom næsten hele gevinsten fra to runder.
+- Søgningen nåede tidsgrænsen 4 gange, alle i 2025/26 med fradrag.

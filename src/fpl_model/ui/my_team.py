@@ -785,7 +785,7 @@ def render(*, experimental_mode=False):
         settings=(render_experimental_forecast_controls(data,events,labels,paths,LOCAL_ROOT)
                   if experimental_mode else standard_forecast_settings(None if guest else LOCAL_ROOT))
         availability_policy='hold_current'
-        learned=settings['evolution'] is not None and settings['evolution'].minutes_method=='model_v5'
+        learned=settings['evolution'] is not None and settings['evolution'].minutes_method in ('model_v5','model_v6')
         if learned:
             st.caption('Modellen har selv lært, hvor ofte skadede, tvivlsomme og karantæneramte spillere er tilbage i hver runde.')
         elif len(events)>1:

@@ -68,7 +68,8 @@ def test_comparison_step_needs_every_model_the_round_compares():
         return next((s['state'] for s in steps if s['title'] == 'Gem sammenligning'), None)
     old = 'component_v4', 'component_v3', 'component_baseline_v1'
     assert step(18, *old) == 'todo' and step(18, *old, 'component_v5') == 'done'
-    assert step(17, *old) == 'done' and step(21, 'component_v4', 'component_v5') == 'done' and step(22, *old) is None
+    assert step(17, *old) == 'done' and step(21, *old, 'component_v5') == 'todo' and step(23, *old) is None
+    assert step(21, 'component_v4', 'component_v5', 'component_v6') == 'done' == step(22, 'component_v4', 'component_v5', 'component_v6')
 
 
 def test_checklist_html_marks_states_for_screen_readers():

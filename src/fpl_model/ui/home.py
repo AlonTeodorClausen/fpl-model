@@ -84,10 +84,12 @@ def card_html(decision, *, names, captain, last_event, days_left, deadline, chip
     note = ''
     if chip:
         note = '<p class="home-note">Aktivér først chippen tæt på deadline. En skade kan ændre valget, og den kan kun bruges én gang.</p>'
+    if decision.get('first_hits'):
+        note += f'<p class="home-note">Det koster {decision["first_hits"]} point. De er trukket fra i tallene.</p>'
     if other:
         note += f'<p class="home-note">{_e(close_note(other, names=names, chip=chip, event=event, last_event=last_event))}</p>'
     elif not chip and decision['count'] and decision['next_gw_gain'] < 1:
-        note = '<p class="home-note">Det er tæt på lige. Vent gerne med at handle til tættere på deadline.</p>'
+        note += '<p class="home-note">Det er tæt på lige. Vent gerne med at handle til tættere på deadline.</p>'
     return (f'<section class="home-card{f" chip-play chip-{chip}" if chip else ""}" aria-label="Forslag til GW{event}">'
             f'<div class="home-when"><span>GW{event}</span><span>Deadline {_e(deadline)} · {_e(days_left)}</span></div>'
             + (art_html() if chip else '')+f'<h1>{heading}</h1>'+(f'<p class="home-chip">Brug {LABELS[chip]}</p>' if chip and not rebuild else '')+'<dl>'
@@ -99,6 +101,8 @@ def wish_line(report, names):
     """The user's own wishes from Justér that this advice was calculated with."""
     chosen = report.get('config') or {}
     parts = [f'{_join(names(chosen[key]))} {text}' for key, text in (('locked', 'må ikke sælges'), ('excluded', 'må ikke købes')) if chosen.get(key)]
+    if chosen.get('allow_hits'):
+        parts.append('ekstra transfers må koste point')
     return f"Regnet med dine ønsker: {'; '.join(parts)}." if parts else None
 
 
@@ -363,7 +367,7 @@ def render():
     if shown != weeks[0]:
         week_names = {r['player_id']: r['name'] for r in by_event(report['players_by_event'], shown)}
         move = (f"Planlagt: sælg {_join(week_names[i] for i in step['out'])}, køb {_join(week_names[i] for i in step['in'])}."
-                if step['in'] else 'Ingen transfer planlagt.')+' '
+                if step['in'] else 'Ingen transfer planlagt.')+(f" Det koster {step['hits']} point." if step.get('hits') else '')+' '
         if step.get('chip') in REBUILDS:
             move = ''  # the banner on the pitch says it
         st.caption(move+'Planen regnes ud igen før hver deadline og kan nå at ændre sig.')

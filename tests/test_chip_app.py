@@ -35,7 +35,7 @@ def test_analysis_still_has_model_choices(monkeypatch,tmp_path):
     open_tool(app, 'analyse')
     next(w for w in app.radio if w.label=='Analysevisning').set_value('Transferlaboratorium').run(timeout=30)
     assert not app.exception
-    assert next(w for w in app.selectbox if w.label=='Prognosemodel').options==['Model v4 · bruges på Mit hold','Model v4 med odds','Model v5 · på prøve','Model v5 med odds · på prøve','Model v3','Model v3 med odds','Tidligere model','Odds til angreb og forsvar · William Hill']
+    assert next(w for w in app.selectbox if w.label=='Prognosemodel').options==['Model v4 · bruges på Mit hold','Model v4 med odds','Model v6 · på prøve','Model v6 med odds · på prøve','Model v5 · på prøve','Model v5 med odds · på prøve','Model v3','Model v3 med odds','Tidligere model','Odds til angreb og forsvar · William Hill']
 
 
 def test_unsaved_chip_choice_provenance_is_stable_across_reruns(monkeypatch,tmp_path):

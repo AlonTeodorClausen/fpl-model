@@ -14,6 +14,8 @@ _VARIANTS = {
     'component_shared_goals_v1': 'Forsøg med fælles holdmål',
     'component_minutes_v2': 'Minutmodel v2 (første udgave)',
     'component_minutes_v2_1': 'Minutmodel v2.1',
+    'component_v6': 'Model v6',
+    'component_v6_odds': 'Model v6 med odds',
     'component_v5': 'Model v5',
     'component_v5_odds': 'Model v5 med odds',
     'component_v4': 'Model v4',
@@ -55,7 +57,7 @@ def _decimal(value, places=3):
 def render():
     config = BaselineConfig()
     standard = model_version(config)
-    st.caption(f'Først det nye i v4, som giver rådene, og i v5, som er på prøve. Afsnit 1–5 er den tidligere model, `{standard}`, som v3 og v4 er bygget på. '
+    st.caption(f'Først det nye i v4, som giver rådene, og i v5 og v6, som er på prøve. Afsnit 1–5 er den tidligere model, `{standard}`, som v3 og v4 er bygget på. '
                'Den gemmes stadig hver runde som sammenligning.')
     for key, area in (('transfer_result', 'Justér'), ('lab_transfer_result', 'Transferlaboratorium')):
         report = st.session_state.get(key)
@@ -92,6 +94,17 @@ def render():
                     'fælles for $k=4$–$9$. Regnemåden er som i v4: gennemsnittet af en logistisk regression og 250 små beslutningstræer.')
         st.markdown('En manuel skadesantagelse ganges på chancen, hvis spilleren var meldt klar i dag.')
         st.caption('Se notes/model_v5.md for træning og test.')
+
+    with st.expander('Det nye i model v6 (på prøve): andre managere og pointfordelingen'):
+        st.markdown('v6 er v5 med to ændringer. **Spilletiden i næste runde** ser også på 23 tegn fra FPL’s side: køb og salg i ugen, ejerskab, '
+                    'FPL’s egen forventning, prisændringer og dødbolde. Først gættes alles chance for at starte. Så lærer modellen af, '
+                    'hvor mange der kæmper om de samme pladser:')
+        st.latex(r'p=\tfrac13\,\widehat p_{\text{regression}}+\tfrac13\,\widehat p_{\text{træer}}+\tfrac13\cdot\tfrac15\sum_{j=1}^{5}\widehat p_{\text{net }j}.')
+        st.markdown('**Pointfordelingen justeres til sidst.** Ni simple former $f_k$ (blandt andet 0 point, 1 point, mindst 8 og mindst 16) får lidt mere '
+                    'eller mindre vægt efter spillerens rolle, pris, ejerskab og forventede point $z$:')
+        st.latex(r'P_{\text{v6}}(y\mid z)\propto P(y)\,\exp\Big(\sum_{k=1}^{9} w_k(z)\,f_k(y)\Big).')
+        st.markdown('I runderne efter den næste er spilletiden den samme som i v5.')
+        st.caption('Se notes/model_search.md for alt, der blev prøvet, og for testen.')
 
     with st.expander('1 · Data og informationssæt', expanded=False):
         st.markdown('**Datakilder:** Officiel FPL API leverer '

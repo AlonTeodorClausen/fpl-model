@@ -9,10 +9,10 @@ from fpl_model.saved_reports import ADVICE_MODEL, GAIN_KEPT, PREVIOUS_MODEL, sav
 from fpl_model.ui.guest_state import guest_mode
 from fpl_model.ui.presentation import da
 
-# The final tests on 2025/26 (notes/model_v5.md); the forecast error is the RMSE for all players, and everyone knows who is injured.
+# The final tests on 2025/26 (notes/model_v5.md, notes/model_search.md for v6); the forecast error is the RMSE for all players, and everyone knows who is injured.
 OURS = ('Model v4', 'v4 med odds')
-FORECAST_ERROR = (('v5 på prøve', 1.899), ('v4 med odds', 1.906), ('Model v4', 1.910), ('Model v3', 1.925), ('Tidligere model', 1.962), ('Simpelt gennemsnit', 2.002))
-SEASON_POINTS = (('v4 med odds', 1941), ('Model v4', 1921), ('v5 på prøve', 1905), ('Simpelt gennemsnit', 1819), ('Ingen transfers', 1590))
+FORECAST_ERROR = (('v6 på prøve', 1.896), ('v5 på prøve', 1.899), ('v4 med odds', 1.906), ('Model v4', 1.910), ('Model v3', 1.925), ('Tidligere model', 1.962), ('Simpelt gennemsnit', 2.002))
+SEASON_POINTS = (('v4 med odds', 1941), ('Model v4', 1921), ('v6 på prøve', 1920), ('v5 på prøve', 1905), ('Simpelt gennemsnit', 1819), ('Ingen transfers', 1590))
 
 ODDS = (
     ('Kampene: bedre', 'Odds gjorde gættet på, hvor mange mål holdene scorer, mere præcist. Også for de tre næste runder.'),
@@ -25,6 +25,13 @@ COMEBACKS = (
     ('Transferrådene: ikke bedre', '16 point færre end v4 på 2025/26, og stort set det samme over tre sæsoner. Derfor giver v4 stadig rådene. v5 bliver målt på GW18–21.'),
     ('Er en af dine spillere lige kommet tilbage?', 'Så er v4’s tal nok for lavt. Du kan se v5’s bud i Transferlaboratoriet.'),
 )
+CEILING = (
+    ('Næste runde: lidt bedre', 'Det bedste blev samlet i model v6, som også ser på, hvem andre managere køber og sælger. Den ramte 0,4 % tættere end v5 i 2025/26. Længere frem var de lige gode.'),
+    ('Transferrådene: ikke bedre', 'v4, v5 og v6 ender på næsten samme point over tre sæsoner. Derfor giver v4 stadig rådene. v6 bliver målt på GW19–22.'),
+    ('Resten er mest held', 'Kun cirka 10 % af udsvingene i point mellem spillere på banen kan forudsiges med de data, vi har. Modellen ved til gengæld godt, hvor usikker den er: For et helt hold holdt dens 80 %-interval 79 % af gangene.'),
+    ('Ingen spillere er “svingende” i sig selv', 'De, der før havde svinget mest, svingede bagefter som alle andre. Udsving følger af rolle, pris og modstander, og det ved modellen.'),
+    ('Det eneste store, der mangler', 'Startopstillingerne. Kendte man dem, ville fejlen falde 12 %, men de kommer først efter deadline.'),
+)
 LIMITS = (
     ('Den kender ikke startopstillingen', 'Den gætter ud fra de seneste kampe og FPL’s skadesmeldinger. Tjek altid nyheder tæt på deadline.'),
     ('En enkelt runde er mest held', 'En god transfer er ofte kun et par point værd. Udfaldet af en runde svinger meget mere.'),
@@ -32,8 +39,8 @@ LIMITS = (
     ('Den går kun efter point', 'Pris og ejerskab hjælper med at gætte point. Men den jagter ikke prisstigninger og ser ikke på, hvad andre hold gør.'),
 )
 AUTOMATIC = (
-    ('Et par gange om dagen', 'Autopiloten kører på GitHub og ser efter, om der er noget at gøre. Din Mac behøver ikke være tændt. '
-                              'GitHub starter den tit for sent, så Mit hold siger til, hvis den sidste beregning mangler.'),
+    ('Hver time, når din Mac er vågen', 'Autopiloten kører på GitHub og ser efter, om der er noget at gøre. Intet skal være åbent. '
+                                        'Er Mac’en slukket, starter GitHub den selv, men tit for sent. Mit hold siger til, hvis den sidste beregning mangler.'),
     ('De sidste 36 timer før deadline', 'Den henter nye tal og odds, beregner rådet op til tre gange og skriver til dig. Den gemmer også odds på målscorere, men de tæller ikke med endnu.'),
     ('Når runden er slut', 'Den sammenligner prognosen med virkeligheden og opdaterer siden Udvikling.'),
     ('Det gør du selv', 'Transfers, anfører og chips. FPL Lab logger aldrig ind på dit FPL-hold.'),
@@ -145,6 +152,11 @@ def show_overview(root):
     st.header('Hvor langt frem?', anchor=False)
     st.markdown('Siden **Lang plan** åbner du fra Mit hold. Den er testet på tre tidligere sæsoner med samme model, trænet uden den sæson, der blev testet.')
     st.html(pairs_html(LONG))
+
+    st.header('Kan den blive bedre?', anchor=False)
+    st.markdown('I december 2026 prøvede vi syv slags idéer, blandt andet neurale net, modeller, der gætter pointene direkte, og skævere fordelinger. '
+                'Vi stoppede, da nye idéer ikke længere gav noget.')
+    st.html(pairs_html(CEILING))
 
     st.header('Det kan den ikke', anchor=False)
     st.html(pairs_html(LIMITS))

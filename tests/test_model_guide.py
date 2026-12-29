@@ -49,9 +49,12 @@ def test_published_results_match_the_notes():
     note = (Path(APP).parent/'notes/model_v5.md').read_text()
     da = lambda v: f'{v:.3f}'.replace('.', ',')
     error = dict(documentation.FORECAST_ERROR)
+    search = (Path(APP).parent/'notes/model_search.md').read_text()
     order = ('v5 på prøve', 'v4 med odds', 'Model v4', 'Model v3', 'Tidligere model', 'Simpelt gennemsnit')
+    assert error.pop('v6 på prøve') == 1.896 and 'RMSE for alle i 2025/26: 1,899 → 1,896' in search
+    assert '| v6 | 2043 | 1890 | 1920 |' in search and dict(documentation.SEASON_POINTS)['v6 på prøve'] == 1920
     assert tuple(error) == order and '| RMSE, alle | 1,896 | '+' | '.join(da(error[n]) for n in order)+' |' in note
-    assert [(n, round(v, 1)) for n, v in documentation.error_saved()] == [('v5 på prøve', 5.1), ('v4 med odds', 4.8), ('Model v4', 4.6),
+    assert [(n, round(v, 1)) for n, v in documentation.error_saved()] == [('v6 på prøve', 5.3), ('v5 på prøve', 5.1), ('v4 med odds', 4.8), ('Model v4', 4.6),
                                                                          ('Model v3', 3.8), ('Tidligere model', 2.0)]
     points = dict(documentation.SEASON_POINTS)
     for name, shown in (('Ingen transfers',)*2, ('Simpel form', 'Simpelt gennemsnit'), ('v4', 'Model v4'),

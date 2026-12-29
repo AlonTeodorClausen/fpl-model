@@ -20,7 +20,7 @@ from fpl_model.forecast_review import (STANDARD_MODEL, event_readiness, read_off
                                        review_forecast)
 from fpl_model.label_contracts import utc
 from fpl_model.models.baseline import BaselineConfig
-from fpl_model.model_evolution import model_v3, model_v4, model_v5
+from fpl_model.model_evolution import model_v3, model_v4, model_v5, model_v6
 from fpl_model.my_team import load_profile, save_profile, validate_profile
 from fpl_model.prototype_data import snapshot_paths
 from fpl_model.quick_refresh import (load_current_inputs, refresh_official_data,
@@ -28,8 +28,8 @@ from fpl_model.quick_refresh import (load_current_inputs, refresh_official_data,
 from fpl_model.readiness import assess_deadline_readiness
 from fpl_model.market_blend import latest_market
 from fpl_model.preferences import use_odds
-from fpl_model.saved_reports import (ADVICE_MODEL, CANDIDATE_MODEL, CANDIDATE_ODDS_MODEL, GAIN_KEPT, ODDS_MODEL, PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL,
-                                     counting_reports, model_label)
+from fpl_model.saved_reports import (ADVICE_MODEL, CANDIDATE_MODEL, CANDIDATE_ODDS_MODEL, GAIN_KEPT, NEWEST_MODEL, NEWEST_ODDS_MODEL, ODDS_MODEL,
+                                     PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL, TRIAL_MODELS, counting_reports, model_label)
 from fpl_model.sequence_planner import compare_sequences
 from fpl_model.team_changes import at_current_prices
 from fpl_model.team_import import capture_team, make_draft
@@ -107,8 +107,8 @@ def due(state, now):
 
 # The advice first; the earlier models are saved too, as the protocol's references.
 MODELS = ((ADVICE_MODEL, model_v4), (PREVIOUS_MODEL, model_v3), (STANDARD_MODEL, lambda: None),
-          (CANDIDATE_MODEL, model_v5))
-WITH_ODDS = ((CANDIDATE_ODDS_MODEL, model_v5), (PREVIOUS_ODDS_MODEL, model_v3), (ODDS_MODEL, model_v4))
+          (CANDIDATE_MODEL, model_v5), (NEWEST_MODEL, model_v6))
+WITH_ODDS = ((NEWEST_ODDS_MODEL, model_v6), (CANDIDATE_ODDS_MODEL, model_v5), (PREVIOUS_ODDS_MODEL, model_v3), (ODDS_MODEL, model_v4))
 
 
 def fetch_fresh_odds(root):
@@ -305,24 +305,29 @@ def run(root, *, entry_id, now=None, force=False, log=print, request_interval=.5
             other = None
             # The references first, so the advice can say whether v3 agrees on the chips.
             for family, evolution in (*reversed(MODELS), *(WITH_ODDS if market else ())):
-                bundle = forecast_bundle(data, events, BaselineConfig(), origin_at=_now().isoformat(),
-                                         cache_root=root/'artifacts/transfer_forecasts', draws=DRAWS, seed=SEED,
-                                         availability_policy='short_doubt_next_gw', evolution=evolution(),
-                                         market=market if family in dict(WITH_ODDS) else None)
-                advises = family in (ADVICE_MODEL, ODDS_MODEL)
-                # Only the advice plans chips; v3 is asked too, for a second opinion.
-                chips = (plan_chips(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL, time_limit=SEARCH_SECONDS)
-                         if advises or family == PREVIOUS_MODEL else None)
-                report = compare_sequences(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL, time_limit=SEARCH_SECONDS,
-                                           chip_plan={int(e): c for e, c in chips['chosen']['chips'].items()} if chips and advises else {})
-                if chips:
-                    report['chip_advice'] = dict(chips, other=other) if advises else chips
-                    if not advises:
-                        other = dict(model=family, chips=chips['chips'])
-                report['input_readiness'] = dict(readiness, explicitly_accepted=False)
-                path = save_report(report, root/'artifacts/transfers')
-                forecasts.insert(0, dict(advice(report), report=str(path)))
-                log(f'Gemt GW{events[0]} · {model_label(family)}')
+                try:
+                    bundle = forecast_bundle(data, events, BaselineConfig(), origin_at=_now().isoformat(),
+                                             cache_root=root/'artifacts/transfer_forecasts', draws=DRAWS, seed=SEED,
+                                             availability_policy='short_doubt_next_gw', evolution=evolution(),
+                                             market=market if family in dict(WITH_ODDS) else None)
+                    advises = family in (ADVICE_MODEL, ODDS_MODEL)
+                    # Only the advice plans chips; v3 is asked too, for a second opinion.
+                    chips = (plan_chips(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL, time_limit=SEARCH_SECONDS)
+                             if advises or family == PREVIOUS_MODEL else None)
+                    report = compare_sequences(bundle, profile, max_per_gw=MAX_PER_GW, max_total=MAX_TOTAL, time_limit=SEARCH_SECONDS,
+                                               chip_plan={int(e): c for e, c in chips['chosen']['chips'].items()} if chips and advises else {})
+                    if chips:
+                        report['chip_advice'] = dict(chips, other=other) if advises else chips
+                        if not advises:
+                            other = dict(model=family, chips=chips['chips'])
+                    report['input_readiness'] = dict(readiness, explicitly_accepted=False)
+                    path = save_report(report, root/'artifacts/transfers')
+                    forecasts.insert(0, dict(advice(report), report=str(path)))
+                    log(f'Gemt GW{events[0]} · {model_label(family)}')
+                except Exception as exc:  # a model on trial must never cost the user the advice
+                    if family not in TRIAL_MODELS:
+                        raise
+                    log(f'{model_label(family)} blev sprunget over: {type(exc).__name__}: {exc}')
 
         prefers_odds = use_odds(root)
         first = ODDS_MODEL if prefers_odds and odds and odds['used'] else ADVICE_MODEL
@@ -399,8 +404,8 @@ def briefing(state):
             lines.append('- Der var ingen friske odds, så rådet er regnet uden')
         trial = CANDIDATE_ODDS_MODEL if main['model'] == ODDS_MODEL else CANDIDATE_MODEL
         for other in state['forecasts'][1:]:
-            if other['model'] in (CANDIDATE_MODEL, CANDIDATE_ODDS_MODEL) and other['model'] != trial:
-                continue  # one line about the model on trial is enough
+            if other['model'] in TRIAL_MODELS and other['model'] != trial:
+                continue  # one line about the models on trial is enough
             same = other['sell'] == main['sell'] and other['buy'] == main['buy'] and other['captain'] == main['captain']
             view = (('er enig om transfer og anfører' if main.get('chip') else 'er enig') if same else
                     (f"sælger {', '.join(other['sell'])} og køber {', '.join(other['buy'])}" if other['buy'] else 'beholder holdet')

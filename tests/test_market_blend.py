@@ -6,7 +6,7 @@ import math
 import pytest
 
 from fpl_model import autopilot, market_blend as mb
-from fpl_model.model_evolution import model_v3, model_v4, model_v5
+from fpl_model.model_evolution import model_v3, model_v4, model_v5, model_v6
 from fpl_model.models.baseline import BaselineConfig
 from fpl_model.preferences import set_use_odds, use_odds
 from fpl_model.saved_reports import ADVICE_MODEL, ODDS_MODEL, PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL, advice_row
@@ -85,7 +85,7 @@ def test_archive_odds_count_from_friday_or_tuesday_afternoon_in_london():
 
 
 @pytest.mark.parametrize('settings, family, with_odds', [(model_v3, PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL), (model_v4, ADVICE_MODEL, ODDS_MODEL),
-                                                         (model_v5, 'component_v5', 'component_v5_odds')])
+                                                         (model_v5, 'component_v5', 'component_v5_odds'), (model_v6, 'component_v6', 'component_v6_odds')])
 def test_forecast_changes_points_but_not_the_chance_of_playing(tmp_path, settings, family, with_odds):
     from fpl_model.transfer_planner import forecast_bundle
     from test_transfer_planner import context

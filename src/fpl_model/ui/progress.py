@@ -7,7 +7,7 @@ import streamlit as st
 
 from fpl_model.chips import LABELS
 from fpl_model.my_team import load_profile
-from fpl_model.saved_reports import ADVICE_MODEL, CANDIDATE_EVENTS, CANDIDATE_MODEL, ODDS_MODEL, model_label
+from fpl_model.saved_reports import ADVICE_MODEL, CANDIDATE_EVENTS, CANDIDATE_MODEL, NEWEST_EVENTS, NEWEST_MODEL, ODDS_MODEL, model_label
 from fpl_model.season_progress import duel, latest_history, model_record, past_seasons, scored_reviews, season_rows
 from fpl_model.ui.charts import COMMA, GREEN, GREY, INK, MUTED, rounds_axis, show, tips
 from fpl_model.ui.presentation import da
@@ -185,6 +185,8 @@ def show_model(best):
     show_duel(duel(best), 'v4', 'v3', 'Runderne blev valgt på forhånd, så ingen kan vælge dem, der passer bedst. ')
     show_duel(duel(best, CANDIDATE_EVENTS, model=CANDIDATE_MODEL, against=ADVICE_MODEL), 'v5', 'v4',
               'v5 er på prøve: den kender skaderne bedre, men giver ikke rådene. ')
+    show_duel(duel(best, NEWEST_EVENTS, model=NEWEST_MODEL, against=CANDIDATE_MODEL), 'v6', 'v5',
+              'v6 er på prøve: den ser også, hvem andre køber og sælger, men giver ikke rådene. ')
     if any(model == ODDS_MODEL for _, model in best):
         rows = duel(best, model=ODDS_MODEL, against=ADVICE_MODEL)
         done = [r for r in rows if r['new'] is not None]

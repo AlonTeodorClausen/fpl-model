@@ -31,24 +31,25 @@ def test_due_only_near_deadline_after_deadline_or_while_waiting_for_results():
 
 
 def test_v4_gives_the_advice_and_every_other_model_is_always_saved_too():
-    from fpl_model.saved_reports import (ADVICE_MODEL, CANDIDATE_MODEL, CANDIDATE_ODDS_MODEL, ODDS_MODEL, PREVIOUS_MODEL,
-                                         PREVIOUS_ODDS_MODEL)
+    from fpl_model.saved_reports import (ADVICE_MODEL, CANDIDATE_MODEL, CANDIDATE_ODDS_MODEL, NEWEST_MODEL, NEWEST_ODDS_MODEL, ODDS_MODEL,
+                                         PREVIOUS_MODEL, PREVIOUS_ODDS_MODEL)
     from fpl_model.ui.forecast_controls import standard_forecast_settings
-    (first, settings), (second, previous), (third, reference), (fourth, candidate) = autopilot.MODELS
+    (first, settings), (second, previous), (third, reference), (fourth, candidate), (fifth, newest) = autopilot.MODELS
     assert first == ADVICE_MODEL == settings().version == 'component_v4'
     assert second == PREVIOUS_MODEL == previous().version == 'component_v3'
     assert third == 'component_baseline_v1' and reference() is None
     assert fourth == CANDIDATE_MODEL == candidate().version == 'component_v5'
+    assert fifth == NEWEST_MODEL == newest().version == 'component_v6'
     assert {m: s().version for m, s in autopilot.WITH_ODDS} == {ODDS_MODEL: ADVICE_MODEL, PREVIOUS_ODDS_MODEL: PREVIOUS_MODEL,
-                                                               CANDIDATE_ODDS_MODEL: CANDIDATE_MODEL}
+                                                               CANDIDATE_ODDS_MODEL: CANDIDATE_MODEL, NEWEST_ODDS_MODEL: NEWEST_MODEL}
     assert standard_forecast_settings()['evolution'] == settings()
 
 
 def test_the_model_on_trial_is_one_line_in_the_briefing_and_never_the_advice():
     base = state()
-    trial = [dict(base['forecasts'][0], model=m) for m in ('component_v5', 'component_v5_odds')]
+    trial = [dict(base['forecasts'][0], model=m) for m in ('component_v5', 'component_v5_odds', 'component_v6', 'component_v6_odds')]
     text = autopilot.briefing(dict(base, forecasts=[*base['forecasts'], *trial]))
-    assert 'Model v5 (på prøve) er enig' in text and 'v5 med odds' not in text
+    assert 'Model v5 (på prøve) er enig' in text and 'v5 med odds' not in text and 'v6' not in text
     from fpl_model.saved_reports import advice_row
     row = dict(model='component_v5', event=17, created_at='2026-12-25T09:10:00Z')
     assert advice_row([row], 17, '2026-12-26T11:00:00Z', False) is None
@@ -182,3 +183,35 @@ def test_matches_that_are_over_count_before_fpl_confirms_them_but_not_a_match_be
     data['fixtures'].append(fixture(3, finished_provisional=False))
     assert autopilot.count_played(data) == 0 and assess_deadline_readiness(data, NOW)['new_forecast_status'] == 'limited'
     assert 'foreløbige' in briefing(state(unconfirmed_matches=10)) and 'foreløbige' not in briefing(state())
+
+
+def test_a_failing_trial_model_never_costs_the_user_the_advice(tmp_path, monkeypatch):
+    from fpl_model.saved_reports import ADVICE_MODEL, TRIAL_MODELS
+    deadline = (datetime.now(timezone.utc)+timedelta(hours=60)).isoformat()
+    source = dict(snapshot_id='s', snapshot_path='p', manifest_sha256='m', available_at='t')
+    data = dict(players=[], histories={}, fixtures=[], as_of_at='t', input_sources=dict(history=source), events=[dict(id=18, deadline_time=deadline)])
+    fake = dict(refresh_official_data=lambda *a, **k: dict(selected_snapshot='c', status='ok'), snapshot_paths=lambda raw: [],
+                select_history_snapshot=lambda *a, **k: 'h', load_current_inputs=lambda *a, **k: data, read_official_context=lambda p: {},
+                pending_reviews=lambda *a: [], count_played=lambda d: 0, assess_deadline_readiness=lambda *a: dict(new_forecast_status='ready', reasons=[]),
+                current_team=lambda *a: (dict(players=[], bank=0, free_transfers=1, transfers_made=0), 'test'), latest_market=lambda *a: None,
+                plan_chips=lambda *a, **k: None, compare_sequences=lambda bundle, *a, **k: dict(model=bundle), save_report=lambda *a: tmp_path/'r',
+                advice=lambda report: dict(model=report['model']), briefing=lambda state: '')
+    for name, value in fake.items():
+        monkeypatch.setattr(autopilot, name, value)
+
+    def failing(broken):
+        def bundle(*a, evolution=None, **k):
+            family = evolution.version if evolution else 'component_baseline_v1'
+            if family in broken:
+                raise ValueError('i stykker')
+            return family
+        return bundle
+
+    log = []
+    monkeypatch.setattr(autopilot, 'forecast_bundle', failing(TRIAL_MODELS))
+    state = autopilot.run(tmp_path, entry_id=1, force=True, log=log.append)
+    assert [f['model'] for f in state['forecasts']] == [ADVICE_MODEL, 'component_v3', 'component_baseline_v1']
+    assert sum('blev sprunget over' in line for line in log) == 2
+    monkeypatch.setattr(autopilot, 'forecast_bundle', failing((ADVICE_MODEL,)))
+    with pytest.raises(ValueError, match='i stykker'):
+        autopilot.run(tmp_path, entry_id=1, force=True, log=log.append)

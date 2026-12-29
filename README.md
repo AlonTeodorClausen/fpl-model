@@ -50,6 +50,7 @@ For hver spiller og kamp estimeres spilletid (start, indhop eller ingen spilleti
 - **Model v4** (`component_v4`) giver rådene på **Mit hold** og i autopiloten. Den har lært spilletid, mål, assists og bonus af fire sæsoner og regner pointfordelingen ud uden lodtrækning. Se [hvad den gør, og hvordan den er testet](notes/model_v4.md).
 - **Model v3** (`component_v3`) og **den tidligere model** (`component_baseline_v1`) gemmes hver runde som sammenligning.
 - **Model v5** (`component_v5`) er på prøve og gemmes også hver runde. Den er v4, hvor spilletiden også er lært af FPL's skadesstatus. Prognoserne er bedre, især for spillere, der vender tilbage, men transferrådene var ikke bedre i testen. Se [resultatet](notes/model_v5.md).
+- **Model v6** (`component_v6`) er også på prøve. Den er v5, hvor spilletiden i næste runde også ser på andre managers køb og salg, og pointfordelingen justeres til sidst. Den er resultatet af en systematisk jagt gennem syv slags idéer. Næste runde blev lidt bedre, men ikke transferrådene. Se [hvad der blev prøvet](notes/model_search.md).
 - **Model v4 med odds** (`component_v4_odds`) er den samme model, hvor bookmakernes odds tæller halvt i holdenes forventede mål. Slå **Regn med bookmakernes odds** til på **Mit hold**. Se [hvad testen viste](notes/odds_blend.md).
 - **Odds til angreb og forsvar** er et ældre forsøg oven på den tidligere model og ligger i Transferlaboratoriet.
 - Alle andre forsøg er pensioneret. Se [status for alle modelforsøg](notes/experiments.md).

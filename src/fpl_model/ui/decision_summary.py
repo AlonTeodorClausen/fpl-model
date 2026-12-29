@@ -65,7 +65,7 @@ def sequence_decision(report):
     return dict(model=(report.get('forecast') or {}).get('model_version'),
                 plan_id=chosen['plan_id'], label=chosen['label'], event=first['event'],
                 count=first['count'], out=first['out'], **{'in': first['in']},
-                bank_after=first['bank_after'], hits=chosen['hits'],
+                bank_after=first['bank_after'], hits=chosen['hits'], first_hits=first.get('hits', 0),
                 free_transfers_left=first.get('remaining'),
                 p_beat=paired.get('p_beat_hold'), gain_p10=paired.get('gain_p10'),
                 gain_p90=paired.get('gain_p90'),

@@ -5,8 +5,8 @@ Fra 24. december 2026 kan autopiloten køre på GitHub i stedet for på Mac'en. 
 ## Sådan hænger det sammen
 
 - **Koden** ligger i det offentlige lager. **Dit hold, dine prognoser og nøglen til odds** ligger i et privat lager, som også kører autopiloten. Intet privat skrives i det offentlige.
-- **Hvornår:** GitHub bliver bedt om at starte hver time fra kl. 6 til 23 dansk tid. Autopiloten afgør selv, om der er noget at gøre: tre beregninger pr. runde, ved den første start efter 36, 18 og 5 timer før deadline. Kunne den ikke give et råd, prøver den igen efter to timer.
-- **GitHub kommer for sent.** Den første tidsplan havde fire faste tidspunkter om dagen. Fra 24. til 27. december kom kun omkring to af dem, 5–7 timer forsinket, og lørdagens kørsel før GW17-deadline kom først bagefter. Siden 28. december spørges der hver time, men den første dag kom kun 1 af 14 starter. Et præcist ur kræver en tjeneste uden for GitHub (se nederst). Mit hold advarer, hvis den sidste beregning før deadline mangler.
+- **Hvornår:** GitHub bliver bedt om at starte hver time eller oftere fra kl. 6 til 23 dansk tid. Autopiloten afgør selv, om der er noget at gøre: tre beregninger pr. runde, ved den første start efter 36, 18 og 5 timer før deadline. Kunne den ikke give et råd, prøver den igen efter to timer.
+- **GitHub kommer for sent.** Den første tidsplan havde fire faste tidspunkter om dagen. Fra 24. til 27. december kom kun omkring to af dem, 5–7 timer forsinket, og lørdagens kørsel før GW17-deadline kom først bagefter. Den 28. december kom kun 1 af 14 starter, da der blev spurgt hver time. Derfor har Mac'en også et ur (se nederst). Mit hold advarer, hvis den sidste beregning før deadline mangler.
 - **Når FPL ikke har bekræftet en runde:** kampe, der er færdigspillet, tæller med i prognosen, selv om bonuspointene er foreløbige. I travle uger kommer bekræftelsen ellers for tæt på næste deadline. Efterkontrollen venter stadig på de endelige tal.
 - **Besked:** en sag pr. runde i det private lager, som GitHub sender som mail. Den kommer, når rådet er klar (tidligst 36 timer før deadline), hvis rådet ændrer sig, og efter den sidste planlagte kørsel før deadline. Resultatet skrives samme sted, når runden er færdig. Kan autopiloten ikke køre, kommer der også en besked.
 - **Hukommelse:** udgivelsen `tilstand` i det private lager. Hver kørsel begynder med at hente den og slutter med at gemme en ny. De tre nyeste beholdes, og alle odds og alle tællende prognoser gemmes hele sæsonen.
@@ -25,15 +25,13 @@ Det private lager indeholder kun `cloud/autopilot.yml` som `.github/workflows/au
 
 På Mac'en står lagerets navn i `data/processed/cloud.json` (`{"repo": "ejer/navn"}`). Så længe filen er der, lader `make autopilot` arbejdet blive på GitHub. Fjernes den, er alt som før.
 
-## Et præcist ur
+## Uret
 
-En gratis tjeneste som cron-job.org kan bede GitHub om at starte autopiloten til tiden. Undersøgt 28. december 2026, ikke sat op. Kun ejeren kan oprette kontoen og nøglen.
+GitHub springer de fleste af sine egne starter over. Derfor er der to ure, og autopiloten afgør stadig selv, om der er noget at gøre:
 
-1. **Nøgle på GitHub** (*Settings → Developer settings → Fine-grained tokens*): kun det private lager, kun rettigheden *Actions: Read and write*. Den kan starte og stoppe kørsler og læse deres log, men ikke læse nøglen til odds. Den udløber efter højst 366 dage, medmindre man vælger uden udløb.
-2. **Job på uret:** hver time fra kl. 6 til 23, tidszone Europe/Copenhagen.
-   - Adresse: `https://api.github.com/repos/<ejer>/<navn>/actions/workflows/autopilot.yml/dispatches`
-   - Metode: `POST`, indhold: `{"ref":"main"}`
-   - Headers: `Authorization: Bearer <nøglen>` og `Accept: application/vnd.github+json`
-   - Slå besked ved fejl til. Tjenesten slår selv jobbet fra efter 25 fejl i træk.
+- **Mac'en** (fra 28. december 2026): macOS spørger GitHub hver time fra kl. 6.05 til 23.05, når Mac'en er vågen, og en gang, lige når den vågner. Hverken appen eller andet skal være åbent. Blev autopiloten startet inden for 50 minutter, gør uret ingenting. `scripts/mac_clock.py` sætter det op (`install`), fjerner det (`remove`) og viser de seneste starter (`status`).
+- **GitHub**: to forsøg i timen fra kl. 6 til 23. Det er reserven, når Mac'en sover.
 
-En start uden noget at gøre tager under et minut. 18 om dagen er cirka 540 minutter om måneden oven i de rigtige beregninger, og GitHubs gratis kvote til private lagre er 2.000. GitHubs egen tidsplan bliver stående som reserve; autopiloten regner aldrig den samme beregning to gange.
+En start uden noget at gøre koster et minut. Selv hvis alle GitHubs forsøg kom, ville det være cirka 1.100 minutter om måneden plus cirka 300 til de rigtige beregninger. Den gratis kvote til private lagre er 2.000.
+
+Er Mac'en slukket i dagene op til en deadline, er der kun reserven. Et helt uafhængigt ur kræver, at ejeren selv forbinder en tjeneste med GitHub: enten Claudes planlagte opgaver i skyen (forbind GitHub på claude.ai/connect-github) eller en tjeneste som cron-job.org med en nøgle, der kun har rettigheden *Actions: Read and write* til det private lager.
