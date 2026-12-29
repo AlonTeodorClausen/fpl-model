@@ -617,6 +617,7 @@ def render(*, experimental_mode=False):
             st.write(dict(begyndte_kampe=coverage.get('newly_started_fixture_ids',[]),
                           afsluttede_kampe=coverage.get('newly_finished_fixture_ids',[]),
                           reviderede_resultater=coverage.get('revised_result_fixture_ids',[]),
+                          bekræftede_runder=coverage.get('newly_confirmed_events',[]),
                           nye_spillere=coverage.get('new_player_ids_without_history',[]),
                           spillere_uden_svar=[labels.get(i,str(i)) for i in readiness['missing_player_ids']],
                           karantænerækker=coverage.get('quarantined_rows',0),
